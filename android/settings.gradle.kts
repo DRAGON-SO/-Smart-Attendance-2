@@ -25,3 +25,14 @@ plugins {
 }
 
 include(":app")
+
+// Binary assets are stored in the repo as .b64 text and decoded by CI
+// before building. Remove the leftover .b64 files so resource packaging
+// does not reject them (res files must end in .xml or .png).
+listOf(file("app/src/main/res"), file("../assets")).forEach { dir ->
+    if (dir.exists()) {
+        dir.walkTopDown()
+            .filter { it.isFile && (it.name.endsWith(".b64") || it.name.contains(".b64.part-")) }
+            .forEach { it.delete() }
+    }
+}
