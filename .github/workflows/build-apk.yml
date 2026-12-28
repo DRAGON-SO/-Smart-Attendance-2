@@ -40,6 +40,16 @@ jobs:
           chmod 600 "$RUNNER_TEMP/release.p12"
           echo "SIGNING_KEYSTORE_PATH=$RUNNER_TEMP/release.p12" >> "$GITHUB_ENV"
 
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
       - name: Build APK (arm64)
         env:
           SIGNING_KEYSTORE_PASSWORD: ${{ secrets.SIGNING_KEYSTORE_PASSWORD }}
@@ -53,12 +63,6 @@ jobs:
       - name: Remove signing key from runner
         if: always()
         run: rm -f "$RUNNER_TEMP/release.p12"
-
-      - name: Build APK (arm64)
-        run: |
-          flutter --version
-          flutter pub get
-          flutter build apk --release --target-platform android-arm64
 
       - name: Prepare APK file
         run: |
@@ -76,4 +80,4 @@ jobs:
         run: |
           gh release create "build-${{ github.run_number }}" SmartAttendance2.apk \
             --title "حضور ذكي 2 - build ${{ github.run_number }}" \
-            --notes "APK built by GitHub Actions from Flutter source. Signed with a temporary key generated in the runner; uninstall any previous build with a different signature before installing."
+            --notes "APK built by GitHub Actions from Flutter source, signed with the fixed release key. Updates install over this build without uninstalling."
