@@ -231,6 +231,22 @@ class AppStrings {
   String get lessonSubject => isAr ? 'المادة' : 'Subject';
   String get lessonStart => isAr ? 'من' : 'From';
   String get lessonEnd => isAr ? 'إلى' : 'To';
+  String get lessonPeriod => isAr ? 'رقم الحصة' : 'Lesson number';
+  String get periodAuto => isAr ? 'تلقائي حسب الترتيب' : 'Automatic by order';
+  String periodLabel(int n) => isAr ? 'الحصة $n' : 'Lesson $n';
+  String get currentLesson => isAr ? 'الحصة الحالية' : 'Current lesson';
+  String get editLesson => isAr ? 'تعديل الحصة' : 'Edit lesson';
+  String get schoolLogo => isAr ? 'شعار المدرسة' : 'School logo';
+  String get addSchoolLogo =>
+      isAr ? 'إضافة شعار المدرسة (PNG أو JPG)' : 'Add school logo (PNG or JPG)';
+  String get changeSchoolLogo =>
+      isAr ? 'تغيير شعار المدرسة' : 'Change school logo';
+  String get removeSchoolLogo =>
+      isAr ? 'إزالة الشعار والرجوع للافتراضي' : 'Remove logo, use default';
+  String get schoolLogoHint => isAr
+      ? 'يظهر الشعار في تقارير PDF والصورة. PNG بخلفية شفافة يعطي أفضل نتيجة.'
+      : 'The logo appears in PDF and image reports. A transparent PNG looks best.';
+  String get logoSaved => isAr ? 'تم حفظ شعار المدرسة' : 'School logo saved';
   String get exportExcel => isAr ? 'تصدير Excel' : 'Export Excel';
   String get exportImage => isAr ? 'تصدير صورة' : 'Export image';
   String get exportReport => isAr ? 'تصدير السجل' : 'Export report';

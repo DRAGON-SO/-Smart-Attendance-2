@@ -273,7 +273,7 @@ class _StudentsScreenState extends State<StudentsScreen> {
                     itemBuilder: (context, idx) {
                       final st = filtered[idx];
                       final photoPath = st.primaryPhotoPath;
-                      final hasFile = photoPath != null && File(photoPath).existsSync();
+                      final hasFile = photoPath != null && photoPath.isNotEmpty;
                       return Card(
                         child: ListTile(
                           contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
@@ -281,7 +281,7 @@ class _StudentsScreenState extends State<StudentsScreen> {
                           leading: CircleAvatar(
                             radius: 25,
                             backgroundColor: cs.primaryContainer,
-                            backgroundImage: hasFile ? FileImage(File(photoPath)) : null,
+                            backgroundImage: hasFile ? ResizeImage(FileImage(File(photoPath)), width: 150) : null,
                             child: !hasFile
                                 ? Text(
                                     st.name.isNotEmpty ? st.name[0] : '?',

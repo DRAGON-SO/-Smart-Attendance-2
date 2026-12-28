@@ -76,8 +76,8 @@ class ExportService {
     row(const []);
 
     final headers = isArabic
-        ? ['#', 'اسم الطالب', 'الرقم', 'الفصل', 'الحالة', 'الحضور', 'الانصراف', 'الطريقة', 'ملاحظات']
-        : ['#', 'Student Name', 'ID', 'Class', 'Status', 'Check-in', 'Check-out', 'Method', 'Notes'];
+        ? ['#', 'اسم الطالب', 'الرقم', 'الفصل', 'الحالة', 'الحضور', 'الحصة', 'الانصراف', 'الطريقة', 'ملاحظات']
+        : ['#', 'Student Name', 'ID', 'Class', 'Status', 'Check-in', 'Lesson', 'Check-out', 'Method', 'Notes'];
     row(headers, bold: true);
 
     for (var i = 0; i < entries.length; i++) {
@@ -89,6 +89,7 @@ class ExportService {
         e.student.groupName,
         _statusText(e.status, isArabic),
         e.checkInTime != null ? timeFmt.format(e.checkInTime!) : '',
+        e.lessonLabel,
         e.checkOutTime != null ? timeFmt.format(e.checkOutTime!) : '',
         e.status == AttendanceStatus.absent
             ? ''

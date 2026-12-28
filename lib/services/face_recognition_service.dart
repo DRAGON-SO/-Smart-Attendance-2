@@ -14,7 +14,15 @@ class FaceEmbeddingMatch {
   final Student student;
   final double similarity;
 
-  FaceEmbeddingMatch({required this.student, required this.similarity});
+  /// True: auto-register tier. False: candidate tier (likely match,
+  /// shown for manual confirmation, never auto-registered).
+  final bool isAutoAccept;
+
+  FaceEmbeddingMatch({
+    required this.student,
+    required this.similarity,
+    this.isAutoAccept = true,
+  });
 }
 
 class ExtractedFaceResult {
@@ -45,11 +53,13 @@ class FaceRecognitionService {
     try {
       _detector ??= FaceDetector(
         options: FaceDetectorOptions(
-          performanceMode: FaceDetectorMode.fast,
+          // Accurate mode: steadier boxes/angles at classroom distance.
+          // Frame cost is offset by the fast crop/embedding path below.
+          performanceMode: FaceDetectorMode.accurate,
           enableContours: false,
-          enableLandmarks: false,
+          enableLandmarks: true,
           enableClassification: false,
-          minFaceSize: 0.08,
+          minFaceSize: 0.05,
         ),
       );
 
@@ -109,7 +119,16 @@ class FaceRecognitionService {
 
     final List<ExtractedFaceResult> results = [];
     for (final face in selected) {
-      final emb = _computeEmbeddingFromImage(oriented, face.boundingBox);
+      // Enrollment quality gate (single-student photo): reject tiny or
+      // strongly turned faces so stored embeddings stay clean.
+      if (largestOnly) {
+        final yaw = (face.headEulerAngleY ?? 0).abs();
+        if (face.boundingBox.width < 64 || yaw > 38) continue;
+      }
+      final emb = _embeddingFromSampler(
+        (x, y) => _sampleImage(oriented, x, y),
+        face,
+      );
       if (emb != null) {
         results.add(ExtractedFaceResult(boundingBox: face.boundingBox, embedding: emb));
       }
@@ -158,7 +177,10 @@ class FaceRecognitionService {
       return (faces: <DetectedFaceResult>[], orientedSize: orientedSize);
     }
 
-    final orientedImage = _nv21ToOrientedRgbImage(
+    // Face-region sampling only: each aligned 112x112 output pixel is
+    // mapped back through rotation/mirror into the NV21 frame. The full
+    // frame is never converted to RGB (the old path's biggest cost).
+    final sampler = _Nv21OrientedSampler(
       nv21: nv21Bytes,
       width: cameraImage.width,
       height: cameraImage.height,
@@ -169,18 +191,39 @@ class FaceRecognitionService {
     final results = <DetectedFaceResult>[];
     for (final face in detectedFaces) {
       final rawBox = face.boundingBox;
+      // Quality gate: skip recognition (overlay still shows the face as
+      // unknown) for tiny or strongly turned faces — embeddings from
+      // those cause false matches. The next frame usually qualifies.
+      final yaw = (face.headEulerAngleY ?? 0).abs();
+      final roll = (face.headEulerAngleZ ?? 0).abs();
+      if (rawBox.width < 48 || yaw > 42 || roll > 35) {
+        results.add(
+          DetectedFaceResult(
+            boundingBox: rawBox,
+            label: unknownLabel,
+            similarity: 0.0,
+            isRecognized: false,
+          ),
+        );
+        continue;
+      }
       // Compute embedding from oriented RGB crop
-      final emb = _computeEmbeddingFromImage(orientedImage, rawBox);
+      final emb = _embeddingFromSampler(sampler.sample, face);
       if (emb == null) continue;
 
       final match = findBestMatch(emb, students, threshold: threshold);
+      final isAuto = match != null && match.isAutoAccept;
       results.add(
         DetectedFaceResult(
           boundingBox: rawBox,
-          studentId: match?.student.id,
-          label: match != null ? match.student.name : unknownLabel,
+          studentId: isAuto ? match.student.id : null,
+          // Candidate tier: show the likely name with '؟' but never
+          // auto-register; the teacher confirms manually if needed.
+          label: match == null
+              ? unknownLabel
+              : (isAuto ? match.student.name : '${match.student.name} ؟'),
           similarity: match?.similarity ?? 0.0,
-          isRecognized: match != null,
+          isRecognized: isAuto,
         ),
       );
     }
@@ -198,68 +241,182 @@ class FaceRecognitionService {
 
     Student? bestStudent;
     double bestSim = -1.0;
+    double secondSim = -1.0; // best similarity of any *other* student
 
     for (final student in students) {
       if (student.photos.isEmpty) continue;
+      double studentBest = -1.0;
       for (final photo in student.photos) {
         if (photo.embedding.length != queryEmbedding.length) continue;
         final sim = cosineSimilarity(queryEmbedding, photo.embedding);
-        if (sim > bestSim) {
-          bestSim = sim;
-          bestStudent = student;
-        }
+        if (sim > studentBest) studentBest = sim;
+      }
+      if (studentBest > bestSim) {
+        secondSim = bestSim;
+        bestSim = studentBest;
+        bestStudent = student;
+      } else if (studentBest > secondSim) {
+        secondSim = studentBest;
       }
     }
 
-    if (bestStudent != null && bestSim >= threshold) {
+    if (bestStudent == null) return null;
+    // Two-tier decision:
+    //  - Auto-register: >= threshold (default 0.62) AND margin >= 0.07
+    //    over the runner-up student (or an overwhelming match).
+    //  - Candidate: >= 0.50 but not auto — surfaced, never registered.
+    //  - Below 0.50: unknown.
+    final clearMargin =
+        bestSim - secondSim >= 0.07 || bestSim >= threshold + 0.18;
+    if (bestSim >= threshold && clearMargin) {
       return FaceEmbeddingMatch(student: bestStudent, similarity: bestSim);
+    }
+    if (bestSim >= 0.50) {
+      return FaceEmbeddingMatch(
+        student: bestStudent,
+        similarity: bestSim,
+        isAutoAccept: false,
+      );
     }
     return null;
   }
 
-  List<double>? _computeEmbeddingFromImage(img.Image image, Rect box) {
+  /// ArcFace 5-point template for a 112x112 aligned face:
+  /// left eye, right eye, nose, left mouth corner, right mouth corner.
+  static const _template112 = [
+    [38.2946, 51.6963],
+    [73.5318, 51.5014],
+    [56.0252, 71.7366],
+    [41.5493, 92.3655],
+    [70.7299, 92.2041],
+  ];
+
+  /// Builds the model input by 5-point similarity alignment when ML Kit
+  /// landmarks are available (same alignment for enrollment and live
+  /// scan), else a square, undistorted crop around the face box.
+  /// [sample] returns RGB (0-255) at oriented-image coordinates.
+  List<double>? _embeddingFromSampler(
+    (double, double, double) Function(double x, double y) sample,
+    Face face,
+  ) {
     final interpreter = _interpreter;
     if (interpreter == null) return null;
+    final size = _inputSize;
+    final scale = size / 112.0;
 
-    // Add slight margin around detected face for better recognition stability
-    final padX = box.width * 0.12;
-    final padY = box.height * 0.12;
+    // Source points in oriented coordinates, ordered like the template
+    // (by image x, so camera mirroring cannot swap left/right).
+    List<(double, double)>? src;
+    final le = face.landmarks[FaceLandmarkType.leftEye]?.position;
+    final re = face.landmarks[FaceLandmarkType.rightEye]?.position;
+    final nose = face.landmarks[FaceLandmarkType.noseBase]?.position;
+    final lm = face.landmarks[FaceLandmarkType.leftMouth]?.position;
+    final rm = face.landmarks[FaceLandmarkType.rightMouth]?.position;
+    if (le != null && re != null && nose != null && lm != null && rm != null) {
+      final eyes = [le, re]..sort((a, b) => a.x.compareTo(b.x));
+      final mouth = [lm, rm]..sort((a, b) => a.x.compareTo(b.x));
+      src = [
+        (eyes[0].x.toDouble(), eyes[0].y.toDouble()),
+        (eyes[1].x.toDouble(), eyes[1].y.toDouble()),
+        (nose.x.toDouble(), nose.y.toDouble()),
+        (mouth[0].x.toDouble(), mouth[0].y.toDouble()),
+        (mouth[1].x.toDouble(), mouth[1].y.toDouble()),
+      ];
+    }
 
-    final left = (box.left - padX).round().clamp(0, image.width - 1);
-    final top = (box.top - padY).round().clamp(0, image.height - 1);
-    final right = (box.right + padX).round().clamp(left + 1, image.width);
-    final bottom = (box.bottom + padY).round().clamp(top + 1, image.height);
-    final cropW = right - left;
-    final cropH = bottom - top;
-    if (cropW < 16 || cropH < 16) return null;
+    // Similarity transform dst = [a -b; b a] * src + [tx, ty],
+    // least-squares over the 5 points. We need its inverse for warping.
+    double ia, ib, itx, ity; // inverse: src = [ia -ib; ib ia] * dst + [itx, ity]
+    if (src != null) {
+      var msx = 0.0, msy = 0.0, mdx = 0.0, mdy = 0.0;
+      for (var i = 0; i < 5; i++) {
+        msx += src[i].$1;
+        msy += src[i].$2;
+        mdx += _template112[i][0] * scale;
+        mdy += _template112[i][1] * scale;
+      }
+      msx /= 5; msy /= 5; mdx /= 5; mdy /= 5;
+      var numA = 0.0, numB = 0.0, den = 0.0;
+      for (var i = 0; i < 5; i++) {
+        final sx = src[i].$1 - msx, sy = src[i].$2 - msy;
+        final dx = _template112[i][0] * scale - mdx;
+        final dy = _template112[i][1] * scale - mdy;
+        numA += sx * dx + sy * dy;
+        numB += sx * dy - sy * dx;
+        den += sx * sx + sy * sy;
+      }
+      if (den < 1e-6) return null;
+      final a = numA / den, b = numB / den;
+      final det = a * a + b * b;
+      if (det < 1e-9) return null;
+      ia = a / det;
+      ib = -b / det;
+      // src = R^-1 * (dst - meanDst) + meanSrc
+      itx = msx - (ia * mdx - ib * mdy);
+      ity = msy - (ib * mdx + ia * mdy);
+    } else {
+      // Square crop fallback (never stretch a rectangle to a square).
+      final box = face.boundingBox;
+      if (box.width < 16 || box.height < 16) return null;
+      final side = math.max(box.width, box.height) * 1.3;
+      final cx = box.center.dx, cy = box.center.dy;
+      ia = side / size;
+      ib = 0;
+      itx = cx - side / 2;
+      ity = cy - side / 2;
+    }
 
-    final cropped = img.copyCrop(image, x: left, y: top, width: cropW, height: cropH);
-    final resized = img.copyResize(
-      cropped,
-      width: _inputSize,
-      height: _inputSize,
-      interpolation: img.Interpolation.linear,
+    final input = Float32List(size * size * 3);
+    var i = 0;
+    for (var y = 0; y < size; y++) {
+      for (var x = 0; x < size; x++) {
+        final sx = ia * x - ib * y + itx;
+        final sy = ib * x + ia * y + ity;
+        final (r, g, b) = sample(sx, sy);
+        input[i++] = (r - 127.5) / 127.5;
+        input[i++] = (g - 127.5) / 127.5;
+        input[i++] = (b - 127.5) / 127.5;
+      }
+    }
+    final output = Float32List(_embeddingSize);
+    try {
+      interpreter.run(input.buffer.asUint8List(), output.buffer.asUint8List());
+    } catch (_) {
+      final nestedInput = List.generate(
+        1,
+        (_) => List.generate(
+          size,
+          (y) => List.generate(size, (x) {
+            final o = (y * size + x) * 3;
+            return [input[o], input[o + 1], input[o + 2]];
+          }),
+        ),
+      );
+      final nestedOutput =
+          List.generate(1, (_) => List<double>.filled(_embeddingSize, 0.0));
+      interpreter.run(nestedInput, nestedOutput);
+      return _l2Normalize(nestedOutput[0]);
+    }
+    return _l2Normalize(output.toList());
+  }
+
+  /// Bilinear RGB sample from a decoded image, clamped at the edges.
+  (double, double, double) _sampleImage(img.Image image, double x, double y) {
+    final cx = x.clamp(0.0, image.width - 1.001);
+    final cy = y.clamp(0.0, image.height - 1.001);
+    final x0 = cx.floor(), y0 = cy.floor();
+    final fx = cx - x0, fy = cy - y0;
+    double mix(num a, num b, num c, num d) =>
+        (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy;
+    final p00 = image.getPixel(x0, y0);
+    final p10 = image.getPixel(x0 + 1, y0);
+    final p01 = image.getPixel(x0, y0 + 1);
+    final p11 = image.getPixel(x0 + 1, y0 + 1);
+    return (
+      mix(p00.r, p10.r, p01.r, p11.r),
+      mix(p00.g, p10.g, p01.g, p11.g),
+      mix(p00.b, p10.b, p01.b, p11.b),
     );
-
-    // Prepare [1, inputSize, inputSize, 3] float32 input normalized to [-1, 1]
-    final input = List.generate(
-      1,
-      (_) => List.generate(
-        _inputSize,
-        (y) => List.generate(_inputSize, (x) {
-          final p = resized.getPixel(x, y);
-          return [
-            (p.r.toDouble() - 127.5) / 127.5,
-            (p.g.toDouble() - 127.5) / 127.5,
-            (p.b.toDouble() - 127.5) / 127.5,
-          ];
-        }),
-      ),
-    );
-
-    final output = List.generate(1, (_) => List<double>.filled(_embeddingSize, 0.0));
-    interpreter.run(input, output);
-    return _l2Normalize(output[0]);
   }
 
   List<double> _l2Normalize(List<double> vec) {
@@ -357,56 +514,84 @@ class FaceRecognitionService {
     return nv21;
   }
 
-  /// Converts NV21 to an upright RGB image matching ML Kit's oriented coordinates.
-  img.Image _nv21ToOrientedRgbImage({
-    required Uint8List nv21,
-    required int width,
-    required int height,
-    required int rotationDegrees,
-    required bool mirrorHorizontal,
-  }) {
-    final rgb = img.Image(width: width, height: height);
-    final frameSize = width * height;
-
-    for (int y = 0; y < height; y++) {
-      final yOffset = y * width;
-      final uvOffset = frameSize + (y >> 1) * width;
-      for (int x = 0; x < width; x++) {
-        final yp = nv21[yOffset + x] & 0xFF;
-        final uvIdx = uvOffset + (x & ~1);
-        final v = (nv21[uvIdx] & 0xFF) - 128;
-        final u = (nv21[uvIdx + 1] & 0xFF) - 128;
-
-        int r = (yp + 1.402 * v).round();
-        int g = (yp - 0.344136 * u - 0.714136 * v).round();
-        int b = (yp + 1.772 * u).round();
-
-        if (r < 0) r = 0;
-        if (r > 255) r = 255;
-        if (g < 0) g = 0;
-        if (g > 255) g = 255;
-        if (b < 0) b = 0;
-        if (b > 255) b = 255;
-
-        rgb.setPixelRgb(x, y, r, g, b);
-      }
-    }
-
-    img.Image oriented = rgb;
-    if (rotationDegrees != 0) {
-      oriented = img.copyRotate(rgb, angle: rotationDegrees);
-    }
-    if (mirrorHorizontal) {
-      oriented = img.flipHorizontal(oriented);
-    }
-    return oriented;
-  }
-
   Future<void> dispose() async {
     await _detector?.close();
     _detector = null;
     _interpreter?.close();
     _interpreter = null;
     _isReady = false;
+  }
+}
+
+/// Samples RGB at *oriented* coordinates directly from an NV21 frame,
+/// inverting mirror + sensor rotation per sample. Only the aligned
+/// 112x112 face region is ever converted — never the whole frame.
+class _Nv21OrientedSampler {
+  final Uint8List nv21;
+  final int width; // sensor frame width
+  final int height; // sensor frame height
+  final int rotationDegrees;
+  final bool mirrorHorizontal;
+
+  const _Nv21OrientedSampler({
+    required this.nv21,
+    required this.width,
+    required this.height,
+    required this.rotationDegrees,
+    required this.mirrorHorizontal,
+  });
+
+  int get _orientedWidth =>
+      (rotationDegrees == 90 || rotationDegrees == 270) ? height : width;
+  int get _orientedHeight =>
+      (rotationDegrees == 90 || rotationDegrees == 270) ? width : height;
+
+  (double, double, double) sample(double ox, double oy) {
+    var x = ox.clamp(0.0, _orientedWidth - 1.001);
+    final y = oy.clamp(0.0, _orientedHeight - 1.001);
+    if (mirrorHorizontal) x = _orientedWidth - 1 - x;
+    // Inverse of clockwise rotation (matches ML Kit oriented space).
+    final (sx, sy) = switch (rotationDegrees) {
+      90 => (y, height - 1 - x),
+      180 => (width - 1 - x, height - 1 - y),
+      270 => (width - 1 - y, x),
+      _ => (x, y),
+    };
+    return _bilinearNv21(sx, sy);
+  }
+
+  (double, double, double) _pixel(int x, int y) {
+    final cx = x.clamp(0, width - 1);
+    final cy = y.clamp(0, height - 1);
+    final yp = nv21[cy * width + cx] & 0xFF;
+    final uvIdx = width * height + (cy >> 1) * width + (cx & ~1);
+    final v = (nv21[uvIdx] & 0xFF) - 128;
+    final u = (nv21[uvIdx + 1] & 0xFF) - 128;
+    final r = yp + ((359 * v) >> 8);
+    final g = yp - ((88 * u + 183 * v) >> 8);
+    final b = yp + ((454 * u) >> 8);
+    return (
+      (r < 0 ? 0 : (r > 255 ? 255 : r)).toDouble(),
+      (g < 0 ? 0 : (g > 255 ? 255 : g)).toDouble(),
+      (b < 0 ? 0 : (b > 255 ? 255 : b)).toDouble(),
+    );
+  }
+
+  (double, double, double) _bilinearNv21(double x, double y) {
+    final cx = x.clamp(0.0, width - 1.001);
+    final cy = y.clamp(0.0, height - 1.001);
+    final x0 = cx.floor(), y0 = cy.floor();
+    final fx = cx - x0, fy = cy - y0;
+    final p00 = _pixel(x0, y0);
+    final p10 = _pixel(x0 + 1, y0);
+    final p01 = _pixel(x0, y0 + 1);
+    final p11 = _pixel(x0 + 1, y0 + 1);
+    double mix(double a, double b, double c, double d) =>
+        (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy;
+    return (
+      mix(p00.$1, p10.$1, p01.$1, p11.$1),
+      mix(p00.$2, p10.$2, p01.$2, p11.$2),
+      mix(p00.$3, p10.$3, p01.$3, p11.$3),
+    );
   }
 }

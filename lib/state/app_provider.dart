@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -26,6 +27,7 @@ class AppProvider extends ChangeNotifier {
   String _className = '';
   String _profession = 'teacher'; // teacher | manager | deputy
   String _subject = '';
+  String? _schoolLogoPath; // custom school logo (PNG/JPG) chosen in Settings
   List<TimetableEntry> _timetable = [];
   Set<String> _selectedClasses = {}; // empty = all classes
   int _lateCutoffHour = 8;
@@ -48,6 +50,7 @@ class AppProvider extends ChangeNotifier {
   String get className => _className;
   String get profession => _profession;
   String get subject => _subject;
+  String? get schoolLogoPath => _schoolLogoPath;
   List<TimetableEntry> get timetable => List.unmodifiable(_timetable);
   Set<String> get selectedClasses => Set.unmodifiable(_selectedClasses);
 
@@ -154,6 +157,9 @@ class AppProvider extends ChangeNotifier {
     _className = prefs.getString('class_name') ?? '';
     _profession = prefs.getString('profession') ?? 'teacher';
     _subject = prefs.getString('subject') ?? '';
+    final logoPath = prefs.getString('school_logo_path');
+    _schoolLogoPath =
+        (logoPath != null && File(logoPath).existsSync()) ? logoPath : null;
     _selectedClasses =
         (prefs.getStringList('selected_classes') ?? const []).toSet();
     final ttRaw = prefs.getString('timetable_json');
@@ -245,6 +251,97 @@ class AppProvider extends ChangeNotifier {
   Future<void> deleteTimetableEntry(String id) async {
     _timetable = _timetable.where((e) => e.id != id).toList();
     await _saveTimetable();
+  }
+
+  Future<void> updateTimetableEntry(TimetableEntry entry) async {
+    _timetable = [
+      for (final e in _timetable) e.id == entry.id ? entry : e,
+    ];
+    await _saveTimetable();
+  }
+
+  /// Lessons of a weekday in start-time order.
+  List<TimetableEntry> lessonsForWeekday(int weekday) =>
+      _timetable.where((e) => e.weekday == weekday).toList()
+        ..sort((a, b) => a.startMinutes.compareTo(b.startMinutes));
+
+  /// Effective lesson number: explicit period, else order that day.
+  int periodOf(TimetableEntry entry) {
+    if (entry.period > 0) return entry.period;
+    final day = lessonsForWeekday(entry.weekday);
+    final idx = day.indexWhere((e) => e.id == entry.id);
+    return idx >= 0 ? idx + 1 : 1;
+  }
+
+  /// The timetable lesson running at [time] (with a small grace window
+  /// before it starts / after it ends, since recording often happens at
+  /// the lesson edges), plus its lesson number. Null outside lessons.
+  ({TimetableEntry entry, int period})? lessonAt(DateTime time) {
+    final minutes = time.hour * 60 + time.minute;
+    for (final e in lessonsForWeekday(time.weekday)) {
+      if (minutes >= e.startMinutes - 10 && minutes <= e.endMinutes + 10) {
+        return (entry: e, period: periodOf(e));
+      }
+    }
+    return null;
+  }
+
+  /// Stamp text stored on a record, e.g. «الحصة 3 • 09:15» / 'Lesson 3 • 09:15'.
+  String lessonStamp(DateTime time) {
+    final lesson = lessonAt(time);
+    final clock = DateFormat('hh:mm a').format(time);
+    if (lesson == null) return clock;
+    final name = isArabic ? 'الحصة ${lesson.period}' : 'Lesson ${lesson.period}';
+    return '$name • $clock';
+  }
+
+  int? lessonPeriodAt(DateTime time) => lessonAt(time)?.period;
+
+  /// Copies a user-picked PNG/JPG logo into app storage so it survives
+  /// gallery changes, and remembers it for reports.
+  Future<void> setSchoolLogo(String pickedPath) async {
+    final appDir = await getApplicationDocumentsDirectory();
+    var ext = p.extension(pickedPath).toLowerCase();
+    if (ext != '.png' && ext != '.jpg' && ext != '.jpeg') ext = '.png';
+    final dest = p.join(appDir.path, 'school_logo$ext');
+    // Remove a previous logo with a different extension.
+    for (final e in ['.png', '.jpg', '.jpeg']) {
+      final old = File(p.join(appDir.path, 'school_logo$e'));
+      if (old.path != dest && await old.exists()) {
+        try {
+          await old.delete();
+        } catch (_) {}
+      }
+    }
+    await File(pickedPath).copy(dest);
+    _schoolLogoPath = dest;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('school_logo_path', dest);
+    notifyListeners();
+  }
+
+  Future<void> clearSchoolLogo() async {
+    final path = _schoolLogoPath;
+    _schoolLogoPath = null;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('school_logo_path');
+    if (path != null) {
+      try {
+        await File(path).delete();
+      } catch (_) {}
+    }
+    notifyListeners();
+  }
+
+  /// Custom logo bytes for reports, or null to use the bundled logo.
+  Future<Uint8List?> schoolLogoBytes() async {
+    final path = _schoolLogoPath;
+    if (path == null) return null;
+    try {
+      return await File(path).readAsBytes();
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<void> setLateCutoffTime(TimeOfDay time) async {
@@ -425,6 +522,8 @@ class AppProvider extends ChangeNotifier {
           checkInTime: now,
           source: source,
           confidence: confidence,
+          lessonPeriod: lessonPeriodAt(now),
+          lessonLabel: lessonStamp(now),
         );
         await _db.upsertAttendanceRecord(updated);
         isNewEvent = true;
@@ -443,6 +542,10 @@ class AppProvider extends ChangeNotifier {
           checkOutTime: now,
           source: existing?.source ?? source,
           confidence: confidence,
+          lessonPeriod: existing?.lessonPeriod ?? lessonPeriodAt(now),
+          lessonLabel: (existing?.lessonLabel.isNotEmpty ?? false)
+              ? existing!.lessonLabel
+              : lessonStamp(now),
         );
         await _db.upsertAttendanceRecord(updated);
         isNewEvent = true;
@@ -461,7 +564,17 @@ class AppProvider extends ChangeNotifier {
   }
 
   Future<void> saveManualAttendance(AttendanceRecord record) async {
-    await _db.upsertAttendanceRecord(record);
+    var toSave = record;
+    final stampTime = record.checkInTime;
+    if (toSave.lessonLabel.isEmpty &&
+        stampTime != null &&
+        record.dateKey == todayKey) {
+      toSave = toSave.copyWith(
+        lessonPeriod: lessonPeriodAt(stampTime),
+        lessonLabel: lessonStamp(stampTime),
+      );
+    }
+    await _db.upsertAttendanceRecord(toSave);
     if (record.dateKey == todayKey) {
       await _reloadTodayRecords();
     }

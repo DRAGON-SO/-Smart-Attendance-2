@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -56,20 +59,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
-  Future<void> _addLesson(AppProvider provider) async {
+  Future<void> _addLesson(AppProvider provider, [TimetableEntry? existing]) async {
     final s = AppStrings.of(context);
-    var weekday = DateTime.now().weekday;
-    final classCtrl =
-        TextEditingController(text: provider.classNames.firstOrNull ?? '');
-    final subjectCtrl = TextEditingController(text: provider.subject);
-    var start = const TimeOfDay(hour: 7, minute: 0);
-    var end = const TimeOfDay(hour: 7, minute: 45);
+    var weekday = existing?.weekday ?? DateTime.now().weekday;
+    final classCtrl = TextEditingController(
+        text: existing?.className ?? provider.classNames.firstOrNull ?? '');
+    final subjectCtrl =
+        TextEditingController(text: existing?.subject ?? provider.subject);
+    var period = existing?.period ?? 0;
+    var start = existing != null
+        ? TimeOfDay(
+            hour: existing.startMinutes ~/ 60,
+            minute: existing.startMinutes % 60)
+        : const TimeOfDay(hour: 7, minute: 0);
+    var end = existing != null
+        ? TimeOfDay(
+            hour: existing.endMinutes ~/ 60, minute: existing.endMinutes % 60)
+        : const TimeOfDay(hour: 7, minute: 45);
 
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setLocal) => AlertDialog(
-          title: Text(s.addLesson),
+          title: Text(existing == null ? s.addLesson : s.editLesson),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -84,6 +96,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ))
                       .toList(),
                   onChanged: (v) => setLocal(() => weekday = v ?? weekday),
+                ),
+                const SizedBox(height: 10),
+                DropdownButtonFormField<int>(
+                  initialValue: period,
+                  decoration: InputDecoration(labelText: s.lessonPeriod),
+                  items: [
+                    DropdownMenuItem(value: 0, child: Text(s.periodAuto)),
+                    for (var n = 1; n <= 10; n++)
+                      DropdownMenuItem(value: n, child: Text(s.periodLabel(n))),
+                  ],
+                  onChanged: (v) => setLocal(() => period = v ?? 0),
                 ),
                 const SizedBox(height: 10),
                 TextField(
@@ -136,17 +159,40 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
     );
     if (ok == true) {
-      await provider.addTimetableEntry(TimetableEntry(
-        id: DateTime.now().microsecondsSinceEpoch.toString(),
+      final entry = TimetableEntry(
+        id: existing?.id ??
+            DateTime.now().microsecondsSinceEpoch.toString(),
         weekday: weekday,
         className: classCtrl.text.trim(),
         subject: subjectCtrl.text.trim(),
         startMinutes: start.hour * 60 + start.minute,
         endMinutes: end.hour * 60 + end.minute,
-      ));
+        period: period,
+      );
+      if (existing == null) {
+        await provider.addTimetableEntry(entry);
+      } else {
+        await provider.updateTimetableEntry(entry);
+      }
     }
     classCtrl.dispose();
     subjectCtrl.dispose();
+  }
+
+  Future<void> _pickSchoolLogo(AppProvider provider) async {
+    final s = AppStrings.of(context);
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['png', 'jpg', 'jpeg'],
+    );
+    final path = result?.files.single.path;
+    if (path == null || !mounted) return;
+    await provider.setSchoolLogo(path);
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(s.logoSaved), backgroundColor: AppColors.present),
+      );
+    }
   }
 
   Future<void> _pickCutoff(AppProvider provider) async {
@@ -318,6 +364,54 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
           const SizedBox(height: 18),
 
+          // School logo (custom PNG/JPG, shown in reports)
+          _SectionTitle(title: s.schoolLogo),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: provider.schoolLogoPath != null
+                        ? Image.file(
+                            File(provider.schoolLogoPath!),
+                            height: 72,
+                            cacheHeight: 216,
+                            errorBuilder: (_, __, ___) => Image.asset(
+                                'assets/logo.png',
+                                height: 72),
+                          )
+                        : Image.asset('assets/logo.png', height: 72),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    s.schoolLogoHint,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                        fontSize: 11.5, color: cs.onSurfaceVariant),
+                  ),
+                  const SizedBox(height: 12),
+                  ElevatedButton.icon(
+                    onPressed: () => _pickSchoolLogo(provider),
+                    icon: const Icon(Icons.image_outlined),
+                    label: Text(provider.schoolLogoPath == null
+                        ? s.addSchoolLogo
+                        : s.changeSchoolLogo),
+                  ),
+                  if (provider.schoolLogoPath != null)
+                    TextButton.icon(
+                      onPressed: provider.clearSchoolLogo,
+                      icon: const Icon(Icons.delete_outline_rounded),
+                      label: Text(s.removeSchoolLogo),
+                    ),
+                ],
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 18),
+
           // Weekly timetable
           _SectionTitle(title: s.timetable),
           Card(
@@ -347,8 +441,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ).format(context);
                     return ListTile(
                       leading: Icon(Icons.schedule_rounded, color: cs.primary),
+                      onTap: () => _addLesson(provider, lesson),
                       title: Text(
-                        '${s.weekdayName(lesson.weekday)} • ${[
+                        '${s.weekdayName(lesson.weekday)} • ${s.periodLabel(provider.periodOf(lesson))} • ${[
                           if (lesson.subject.isNotEmpty) lesson.subject,
                           if (lesson.className.isNotEmpty) lesson.className,
                         ].join(' • ')}',

@@ -143,6 +143,12 @@ class AttendanceRecord {
   final double? confidence;
   final String notes;
 
+  /// Timetable lesson this record was taken in (رقم الحصة), if known.
+  final int? lessonPeriod;
+
+  /// Human label stamped at recording time, e.g. «الحصة 3 • 09:15».
+  final String lessonLabel;
+
   AttendanceRecord({
     this.id,
     required this.studentId,
@@ -153,6 +159,8 @@ class AttendanceRecord {
     this.source = AttendanceSource.manual,
     this.confidence,
     this.notes = '',
+    this.lessonPeriod,
+    this.lessonLabel = '',
   });
 
   bool get isCheckedOut => checkOutTime != null;
@@ -170,6 +178,8 @@ class AttendanceRecord {
     AttendanceSource? source,
     double? confidence,
     String? notes,
+    int? lessonPeriod,
+    String? lessonLabel,
   }) {
     return AttendanceRecord(
       id: id ?? this.id,
@@ -181,6 +191,8 @@ class AttendanceRecord {
       source: source ?? this.source,
       confidence: confidence ?? this.confidence,
       notes: notes ?? this.notes,
+      lessonPeriod: lessonPeriod ?? this.lessonPeriod,
+      lessonLabel: lessonLabel ?? this.lessonLabel,
     );
   }
 
@@ -194,6 +206,8 @@ class AttendanceRecord {
         'source': source.dbValue,
         'confidence': confidence,
         'notes': notes,
+        'lesson_period': lessonPeriod,
+        'lesson_label': lessonLabel,
       };
 
   factory AttendanceRecord.fromMap(Map<String, dynamic> map) {
@@ -211,6 +225,8 @@ class AttendanceRecord {
       source: AttendanceSource.fromDb(map['source'] as String?),
       confidence: (map['confidence'] as num?)?.toDouble(),
       notes: (map['notes'] as String?) ?? '',
+      lessonPeriod: (map['lesson_period'] as num?)?.toInt(),
+      lessonLabel: (map['lesson_label'] as String?) ?? '',
     );
   }
 }
@@ -227,6 +243,8 @@ class StudentAttendanceEntry {
   AttendanceSource get source => record?.source ?? AttendanceSource.manual;
   double? get confidence => record?.confidence;
   String get notes => record?.notes ?? '';
+  int? get lessonPeriod => record?.lessonPeriod;
+  String get lessonLabel => record?.lessonLabel ?? '';
 }
 
 class DetectedFaceResult {
@@ -282,6 +300,10 @@ class TimetableEntry {
   final int startMinutes; // minutes from midnight
   final int endMinutes;
 
+  /// Lesson number in the school day (رقم الحصة). 0 = automatic:
+  /// derived from this lesson's order among that weekday's lessons.
+  final int period;
+
   const TimetableEntry({
     required this.id,
     required this.weekday,
@@ -289,6 +311,7 @@ class TimetableEntry {
     this.subject = '',
     required this.startMinutes,
     required this.endMinutes,
+    this.period = 0,
   });
 
   Map<String, dynamic> toMap() => {
@@ -298,6 +321,7 @@ class TimetableEntry {
         'subject': subject,
         'start': startMinutes,
         'end': endMinutes,
+        'period': period,
       };
 
   factory TimetableEntry.fromMap(Map<String, dynamic> map) => TimetableEntry(
@@ -307,5 +331,6 @@ class TimetableEntry {
         subject: map['subject'] as String? ?? '',
         startMinutes: (map['start'] as num?)?.toInt() ?? 420,
         endMinutes: (map['end'] as num?)?.toInt() ?? 465,
+        period: (map['period'] as num?)?.toInt() ?? 0,
       );
 }

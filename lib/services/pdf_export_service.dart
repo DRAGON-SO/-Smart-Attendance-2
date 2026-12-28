@@ -41,8 +41,12 @@ class PdfExportService {
     required String className,
     String professionLabel = '',
     String subject = '',
+    Uint8List? customLogoBytes,
   }) async {
     await _ensureFonts();
+    final logoImage = customLogoBytes != null
+        ? pw.MemoryImage(customLogoBytes)
+        : _logo;
 
     final regular = _cairoRegular!;
     final bold = _cairoBold!;
@@ -100,15 +104,10 @@ class PdfExportService {
                   mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                   crossAxisAlignment: pw.CrossAxisAlignment.center,
                   children: [
-                    if (_logo != null)
-                      pw.Container(
-                        padding: const pw.EdgeInsets.all(4),
-                        decoration: pw.BoxDecoration(
-                          color: PdfColors.white,
-                          borderRadius: pw.BorderRadius.circular(8),
-                        ),
-                        child: pw.Image(_logo!, height: 44),
-                      ),
+                    // Logo directly on the header: transparent PNG,
+                    // no background box and no edges.
+                    if (logoImage != null)
+                      pw.Image(logoImage, height: 48),
                     pw.SizedBox(width: 10),
                     pw.Expanded(
                       child: pw.Column(
@@ -311,7 +310,11 @@ class PdfExportService {
                       ? presentFg
                       : (entry.status == AttendanceStatus.late ? lateFg : absentFg);
                   final methodText = _sourceText(entry.source, isArabic);
-                  final inTime = entry.checkInTime != null ? timeFmt.format(entry.checkInTime!) : '—';
+                  final inTime = entry.checkInTime != null
+                      ? (entry.lessonLabel.isNotEmpty
+                          ? '${timeFmt.format(entry.checkInTime!)}\n${entry.lessonLabel}'
+                          : timeFmt.format(entry.checkInTime!))
+                      : '—';
                   final outTime = entry.checkOutTime != null ? timeFmt.format(entry.checkOutTime!) : '—';
                   final code = entry.student.studentCode.isNotEmpty ? entry.student.studentCode : '—';
                   final group = entry.student.groupName.trim().isNotEmpty

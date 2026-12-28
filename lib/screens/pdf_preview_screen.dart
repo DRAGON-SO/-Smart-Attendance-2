@@ -53,6 +53,7 @@ class _PdfPreviewScreenState extends State<PdfPreviewScreen> {
       professionLabel: AppStrings(_reportArabic)
           .professionName(provider.profession),
       subject: provider.subject,
+      customLogoBytes: await provider.schoolLogoBytes(),
     );
     _cachedBytes = bytes;
     return bytes;

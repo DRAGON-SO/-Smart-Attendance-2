@@ -17,9 +17,19 @@ class DatabaseService {
     final fullPath = p.join(dbPath, 'smart_attendance.db');
     _db = await openDatabase(
       fullPath,
-      version: 1,
+      version: 2,
       onConfigure: (database) async {
         await database.execute('PRAGMA foreign_keys = ON');
+      },
+      onUpgrade: (database, oldVersion, newVersion) async {
+        if (oldVersion < 2) {
+          await database.execute(
+            'ALTER TABLE attendance_records ADD COLUMN lesson_period INTEGER',
+          );
+          await database.execute(
+            "ALTER TABLE attendance_records ADD COLUMN lesson_label TEXT DEFAULT ''",
+          );
+        }
       },
       onCreate: (database, version) async {
         await database.execute('''
@@ -55,6 +65,8 @@ class DatabaseService {
             source TEXT NOT NULL DEFAULT 'manual',
             confidence REAL,
             notes TEXT DEFAULT '',
+            lesson_period INTEGER,
+            lesson_label TEXT DEFAULT '',
             UNIQUE(student_id, date_key),
             FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
           )

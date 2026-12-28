@@ -41,6 +41,12 @@ class _PdfImportScreenState extends State<PdfImportScreen> {
     _parsePdf();
   }
 
+  @override
+  void dispose() {
+    _classCtrl.dispose();
+    super.dispose();
+  }
+
   Future<void> _parsePdf() async {
     setState(() {
       _loading = true;
@@ -63,7 +69,7 @@ class _PdfImportScreenState extends State<PdfImportScreen> {
       type: FileType.custom,
       allowedExtensions: ['pdf'],
     );
-    if (res == null || res.files.single.path == null) return;
+    if (res == null || res.files.single.path == null || !mounted) return;
     _currentPdfPath = res.files.single.path!;
     await _parsePdf();
   }
@@ -79,6 +85,7 @@ class _PdfImportScreenState extends State<PdfImportScreen> {
     );
     if (!mounted) return;
 
+    if (index < 0 || index >= _drafts.length) return;
     setState(() {
       _drafts[index].photoPath = picked.path;
       _drafts[index].embedding = faces.isNotEmpty ? faces.first.embedding : null;

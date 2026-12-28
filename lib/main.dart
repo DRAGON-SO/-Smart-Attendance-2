@@ -14,7 +14,12 @@ import 'state/app_provider.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final provider = AppProvider();
-  await provider.init();
+  try {
+    await provider.init();
+  } catch (_) {
+    // Never block app launch on a data/init failure; screens show
+    // empty states and the user can retry from inside.
+  }
 
   runApp(
     ChangeNotifierProvider.value(
@@ -27,17 +32,25 @@ void main() async {
 class SmartAttendanceApp extends StatelessWidget {
   const SmartAttendanceApp({super.key});
 
+  static final _lightTheme = AppTheme.light();
+  static final _darkTheme = AppTheme.dark();
+
   @override
   Widget build(BuildContext context) {
-    final provider = context.watch<AppProvider>();
-    final locale = Locale(provider.languageCode);
+    // Rebuild MaterialApp only when language/theme actually change,
+    // not on every attendance notifyListeners().
+    final (languageCode, themeMode) =
+        context.select<AppProvider, (String, ThemeMode)>(
+      (p) => (p.languageCode, p.themeMode),
+    );
+    final locale = Locale(languageCode);
 
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: provider.isArabic ? 'حضور ذكي' : 'Smart Attendance',
-      theme: AppTheme.light(),
-      darkTheme: AppTheme.dark(),
-      themeMode: provider.themeMode,
+      title: languageCode == 'ar' ? 'حضور ذكي' : 'Smart Attendance',
+      theme: _lightTheme,
+      darkTheme: _darkTheme,
+      themeMode: themeMode,
       locale: locale,
       supportedLocales: const [Locale('ar'), Locale('en')],
       localizationsDelegates: const [

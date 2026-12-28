@@ -117,40 +117,49 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
         return;
       }
 
-      // Default to rear camera for scanning classrooms
+      // Default to rear camera for scanning classrooms.
+      // 720p (high) for sharper faces at distance; fall back stepwise
+      // so a device that rejects a preset/format still scans.
       if (_cameraIndex >= _cameras.length) _cameraIndex = 0;
-      final controller = CameraController(
-        _cameras[_cameraIndex],
-        ResolutionPreset.medium,
-        enableAudio: false,
-        imageFormatGroup: ImageFormatGroup.nv21,
-      );
-
-      await controller.initialize();
-      if (!mounted) {
-        await controller.dispose();
-        return;
-      }
-
-      _cameraController = controller;
-      await controller.startImageStream(_onCameraFrame);
-    } catch (_) {
-      // Fallback to YUV420 if NV21 not supported on specific Android device
-      try {
-        final controller = CameraController(
-          _cameras[_cameraIndex],
-          ResolutionPreset.medium,
-          enableAudio: false,
-          imageFormatGroup: ImageFormatGroup.yuv420,
-        );
-        await controller.initialize();
-        if (!mounted) {
-          await controller.dispose();
-          return;
+      const attempts = [
+        (ResolutionPreset.high, ImageFormatGroup.nv21),
+        (ResolutionPreset.high, ImageFormatGroup.yuv420),
+        (ResolutionPreset.medium, ImageFormatGroup.nv21),
+        (ResolutionPreset.medium, ImageFormatGroup.yuv420),
+      ];
+      for (final (preset, format) in attempts) {
+        CameraController? controller;
+        try {
+          controller = CameraController(
+            _cameras[_cameraIndex],
+            preset,
+            enableAudio: false,
+            imageFormatGroup: format,
+          );
+          await controller.initialize();
+          if (!mounted) {
+            await controller.dispose();
+            return;
+          }
+          // Continuous autofocus + auto exposure for classroom light.
+          try {
+            await controller.setFocusMode(FocusMode.auto);
+          } catch (_) {}
+          try {
+            await controller.setExposureMode(ExposureMode.auto);
+          } catch (_) {}
+          _cameraController = controller;
+          await controller.startImageStream(_onCameraFrame);
+          break;
+        } catch (_) {
+          try {
+            await controller?.dispose();
+          } catch (_) {}
+          _cameraController = null;
         }
-        _cameraController = controller;
-        await controller.startImageStream(_onCameraFrame);
-      } catch (_) {}
+      }
+    } catch (_) {
+      // Camera unavailable; the permission/empty state stays visible.
     } finally {
       if (mounted) setState(() => _isInitializingCamera = false);
     }
@@ -187,7 +196,7 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
   Future<void> _onCameraFrame(CameraImage image) async {
     if (!_isScanningActive || _isProcessingFrame || !mounted || _mode != 0) return;
     final now = DateTime.now();
-    if (now.difference(_lastProcessedAt).inMilliseconds < 500) return;
+    if (now.difference(_lastProcessedAt).inMilliseconds < 220) return;
 
     _isProcessingFrame = true;
     _lastProcessedAt = now;
@@ -468,6 +477,38 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
               ],
             ),
           ),
+
+          Builder(builder: (context) {
+            final lesson = provider.lessonAt(DateTime.now());
+            if (lesson == null) return const SizedBox.shrink();
+            final fmt = DateFormat('hh:mm a');
+            final start = DateTime(2000, 1, 1, lesson.entry.startMinutes ~/ 60,
+                lesson.entry.startMinutes % 60);
+            return Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              color: cs.primaryContainer,
+              child: Row(
+                children: [
+                  Icon(Icons.schedule_rounded,
+                      size: 17, color: cs.onPrimaryContainer),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '${s.currentLesson}: ${s.periodLabel(lesson.period)}'
+                      '${lesson.entry.className.isNotEmpty ? ' • ${lesson.entry.className}' : ''}'
+                      ' • ${fmt.format(start)}',
+                      style: TextStyle(
+                        color: cs.onPrimaryContainer,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }),
 
           if (!hasEmbeddings)
             Container(

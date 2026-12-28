@@ -76,6 +76,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
           : provider.className,
       professionLabel: s.professionName(provider.profession),
       subject: provider.subject,
+      customLogoBytes: await provider.schoolLogoBytes(),
     );
     await ExportService.shareReportImages(
       pdfBytes: bytes,
@@ -285,7 +286,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
                     itemBuilder: (context, idx) {
                       final entry = filtered[idx];
                       final photoPath = entry.student.primaryPhotoPath;
-                      final hasFile = photoPath != null && File(photoPath).existsSync();
+                      final hasFile = photoPath != null && photoPath.isNotEmpty;
                       final inStr = entry.checkInTime != null ? timeFmt.format(entry.checkInTime!) : s.notRecorded;
                       final outStr = entry.checkOutTime != null ? timeFmt.format(entry.checkOutTime!) : s.notRecorded;
                       final srcIcon = entry.source == AttendanceSource.camera
@@ -305,7 +306,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
                                 CircleAvatar(
                                   radius: 22,
                                   backgroundColor: cs.primaryContainer,
-                                  backgroundImage: hasFile ? FileImage(File(photoPath)) : null,
+                                  backgroundImage: hasFile ? ResizeImage(FileImage(File(photoPath)), width: 132) : null,
                                   child: !hasFile
                                       ? Text(
                                           entry.student.name.isNotEmpty ? entry.student.name[0] : '?',
@@ -342,6 +343,11 @@ class _RecordsScreenState extends State<RecordsScreen> {
                                             Text(
                                               entry.student.groupName.trim(),
                                               style: TextStyle(fontSize: 12, color: cs.primary, fontWeight: FontWeight.w600),
+                                            ),
+                                          if (entry.lessonLabel.isNotEmpty)
+                                            Text(
+                                              entry.lessonLabel,
+                                              style: TextStyle(fontSize: 12, color: cs.primary, fontWeight: FontWeight.w700),
                                             ),
                                           if (entry.status != AttendanceStatus.absent)
                                             Icon(srcIcon, size: 14, color: cs.onSurfaceVariant),
@@ -392,6 +398,7 @@ class _ManualEditSheetState extends State<_ManualEditSheet> {
   late AttendanceStatus _status;
   DateTime? _checkIn;
   DateTime? _checkOut;
+  bool _saving = false;
   late TextEditingController _notesCtrl;
 
   @override
@@ -415,7 +422,7 @@ class _ManualEditSheetState extends State<_ManualEditSheet> {
       context: context,
       initialTime: TimeOfDay.fromDateTime(base),
     );
-    if (picked == null) return;
+    if (picked == null || !mounted) return;
     final date = DateTime.tryParse(widget.dateKey) ?? DateTime.now();
     final dt = DateTime(date.year, date.month, date.day, picked.hour, picked.minute);
     setState(() {
@@ -521,25 +528,35 @@ class _ManualEditSheetState extends State<_ManualEditSheet> {
               ),
               const SizedBox(height: 16),
               ElevatedButton.icon(
-                onPressed: () async {
-                  final rec = AttendanceRecord(
-                    id: widget.entry.record?.id,
-                    studentId: widget.entry.student.id!,
-                    dateKey: widget.dateKey,
-                    status: _status,
-                    checkInTime: _status == AttendanceStatus.absent ? null : _checkIn,
-                    checkOutTime: _status == AttendanceStatus.absent ? null : _checkOut,
-                    source: AttendanceSource.manual,
-                    notes: _notesCtrl.text.trim(),
-                  );
-                  await provider.saveManualAttendance(rec);
-                  if (context.mounted) {
-                    Navigator.pop(context);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(s.savedSuccess), backgroundColor: AppColors.present),
-                    );
-                  }
-                },
+                onPressed: _saving
+                    ? null
+                    : () async {
+                        setState(() => _saving = true);
+                        try {
+                          final rec = AttendanceRecord(
+                            id: widget.entry.record?.id,
+                            studentId: widget.entry.student.id!,
+                            dateKey: widget.dateKey,
+                            status: _status,
+                            checkInTime: _status == AttendanceStatus.absent ? null : _checkIn,
+                            checkOutTime: _status == AttendanceStatus.absent ? null : _checkOut,
+                            source: AttendanceSource.manual,
+                            confidence: widget.entry.confidence,
+                            notes: _notesCtrl.text.trim(),
+                            lessonPeriod: widget.entry.lessonPeriod,
+                            lessonLabel: widget.entry.lessonLabel,
+                          );
+                          await provider.saveManualAttendance(rec);
+                          if (context.mounted) {
+                            Navigator.pop(context);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text(s.savedSuccess), backgroundColor: AppColors.present),
+                            );
+                          }
+                        } finally {
+                          if (mounted) setState(() => _saving = false);
+                        }
+                      },
                 icon: const Icon(Icons.save_rounded),
                 label: Text(s.save),
               ),

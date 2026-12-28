@@ -237,6 +237,7 @@ class HomeScreen extends StatelessWidget {
                       leading: Icon(Icons.schedule_rounded, color: cs.primary),
                       title: Text(
                         [
+                          s.periodLabel(provider.periodOf(lesson)),
                           if (lesson.subject.isNotEmpty) lesson.subject,
                           if (lesson.className.isNotEmpty) lesson.className,
                         ].join(' • '),
@@ -425,10 +426,10 @@ class HomeScreen extends StatelessWidget {
                       leading: CircleAvatar(
                         radius: 21,
                         backgroundColor: cs.primaryContainer,
-                        backgroundImage: photoPath != null && File(photoPath).existsSync()
-                            ? FileImage(File(photoPath))
+                        backgroundImage: photoPath != null && photoPath.isNotEmpty
+                            ? ResizeImage(FileImage(File(photoPath)), width: 126)
                             : null,
-                        child: photoPath == null || !File(photoPath).existsSync()
+                        child: photoPath == null || photoPath.isEmpty
                             ? Text(
                                 entry.student.name.isNotEmpty ? entry.student.name[0] : '?',
                                 style: TextStyle(color: cs.primary, fontWeight: FontWeight.w700),
