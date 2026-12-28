@@ -15,11 +15,11 @@ class PdfExportService {
 
   static Future<void> _ensureFonts() async {
     if (_cairoRegular == null) {
-      final data = await rootBundle.load('assets/fonts/Cairo-Regular.ttf');
+      final data = await rootBundle.load('assets/fonts/IBMPlexSansArabic-Regular.ttf');
       _cairoRegular = pw.Font.ttf(data);
     }
     if (_cairoBold == null) {
-      final data = await rootBundle.load('assets/fonts/Cairo-Bold.ttf');
+      final data = await rootBundle.load('assets/fonts/IBMPlexSansArabic-Bold.ttf');
       _cairoBold = pw.Font.ttf(data);
     }
     if (_logo == null) {

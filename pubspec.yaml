@@ -57,6 +57,16 @@ flutter:
     - assets/fonts/Cairo-Bold.ttf
 
   fonts:
+    # SF Arabic cannot be embedded in an Android app under Apple's
+    # licence (Apple-platform mock-ups only), so the main Arabic UI
+    # font is IBM Plex Sans Arabic (SIL OFL, free to embed), with
+    # Cairo kept as fallback.
+    - family: IBMPlexSansArabic
+      fonts:
+        - asset: assets/fonts/IBMPlexSansArabic-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/IBMPlexSansArabic-Bold.ttf
+          weight: 700
     - family: Cairo
       fonts:
         - asset: assets/fonts/Cairo-Regular.ttf

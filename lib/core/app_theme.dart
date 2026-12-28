@@ -63,7 +63,8 @@ class AppTheme {
       brightness: Brightness.light,
       colorScheme: scheme,
       scaffoldBackgroundColor: AppColors.lightBg,
-      fontFamily: 'Cairo',
+      fontFamily: 'IBMPlexSansArabic',
+      fontFamilyFallback: const ['Cairo'],
       appBarTheme: const AppBarTheme(
         backgroundColor: AppColors.lightSurface,
         foregroundColor: AppColors.lightText,
@@ -71,7 +72,8 @@ class AppTheme {
         scrolledUnderElevation: 0.5,
         centerTitle: false,
         titleTextStyle: TextStyle(
-          fontFamily: 'Cairo',
+          fontFamily: 'IBMPlexSansArabic',
+      fontFamilyFallback: const ['Cairo'],
           fontSize: 19,
           fontWeight: FontWeight.w700,
           color: AppColors.lightText,
@@ -111,7 +113,8 @@ class AppTheme {
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           textStyle: const TextStyle(
-            fontFamily: 'Cairo',
+            fontFamily: 'IBMPlexSansArabic',
+      fontFamilyFallback: const ['Cairo'],
             fontSize: 15,
             fontWeight: FontWeight.w700,
           ),
@@ -124,7 +127,8 @@ class AppTheme {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           textStyle: const TextStyle(
-            fontFamily: 'Cairo',
+            fontFamily: 'IBMPlexSansArabic',
+      fontFamilyFallback: const ['Cairo'],
             fontSize: 14,
             fontWeight: FontWeight.w700,
           ),
@@ -138,7 +142,8 @@ class AppTheme {
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return TextStyle(
-            fontFamily: 'Cairo',
+            fontFamily: 'IBMPlexSansArabic',
+      fontFamilyFallback: const ['Cairo'],
             fontSize: 12,
             fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
             color: selected ? AppColors.primary : AppColors.lightTextMuted,
@@ -184,7 +189,8 @@ class AppTheme {
       brightness: Brightness.dark,
       colorScheme: scheme,
       scaffoldBackgroundColor: AppColors.darkBg,
-      fontFamily: 'Cairo',
+      fontFamily: 'IBMPlexSansArabic',
+      fontFamilyFallback: const ['Cairo'],
       appBarTheme: const AppBarTheme(
         backgroundColor: AppColors.darkSurface,
         foregroundColor: AppColors.darkText,
@@ -192,7 +198,8 @@ class AppTheme {
         scrolledUnderElevation: 0.5,
         centerTitle: false,
         titleTextStyle: TextStyle(
-          fontFamily: 'Cairo',
+          fontFamily: 'IBMPlexSansArabic',
+      fontFamilyFallback: const ['Cairo'],
           fontSize: 19,
           fontWeight: FontWeight.w700,
           color: AppColors.darkText,
@@ -232,7 +239,8 @@ class AppTheme {
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           textStyle: const TextStyle(
-            fontFamily: 'Cairo',
+            fontFamily: 'IBMPlexSansArabic',
+      fontFamilyFallback: const ['Cairo'],
             fontSize: 15,
             fontWeight: FontWeight.w700,
           ),
@@ -245,7 +253,8 @@ class AppTheme {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           textStyle: const TextStyle(
-            fontFamily: 'Cairo',
+            fontFamily: 'IBMPlexSansArabic',
+      fontFamilyFallback: const ['Cairo'],
             fontSize: 14,
             fontWeight: FontWeight.w700,
           ),
@@ -259,7 +268,8 @@ class AppTheme {
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return TextStyle(
-            fontFamily: 'Cairo',
+            fontFamily: 'IBMPlexSansArabic',
+      fontFamilyFallback: const ['Cairo'],
             fontSize: 12,
             fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
             color: selected ? AppColors.primaryLight : AppColors.darkTextMuted,
