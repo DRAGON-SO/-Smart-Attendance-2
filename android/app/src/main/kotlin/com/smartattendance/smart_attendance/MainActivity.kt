@@ -228,6 +228,29 @@ class MainActivity : FlutterActivity() {
                     }
                 }
 
+
+                "installApk" -> {
+                    val filePath = call.argument<String>("filePath")
+                    if (filePath == null) {
+                        result.error("INVALID_ARGS", "Missing filePath", null)
+                        return@setMethodCallHandler
+                    }
+                    try {
+                        val uri: Uri = FileProvider.getUriForFile(
+                            this, "$packageName.fileprovider", File(filePath)
+                        )
+                        val intent = Intent(Intent.ACTION_VIEW).apply {
+                            setDataAndType(uri, "application/vnd.android.package-archive")
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        startActivity(intent)
+                        result.success(true)
+                    } catch (e: Exception) {
+                        result.error("INSTALL_ERROR", e.localizedMessage, null)
+                    }
+                }
+
                 else -> result.notImplemented()
             }
         }

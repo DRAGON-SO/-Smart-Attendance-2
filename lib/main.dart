@@ -9,6 +9,7 @@ import 'screens/records_screen.dart';
 import 'screens/scan_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/students_screen.dart';
+import 'services/update_service.dart';
 import 'state/app_provider.dart';
 
 void main() async {
@@ -72,6 +73,14 @@ class MainNavigationShell extends StatefulWidget {
 
 class _MainNavigationShellState extends State<MainNavigationShell> {
   int _selectedIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) UpdateService.checkAndPrompt(context);
+    });
+  }
   int _scanTabInitialMode = 0; // 0 = live camera, 1 = video scan
 
   void _openScan({int mode = 0}) {

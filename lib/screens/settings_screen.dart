@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../core/app_strings.dart';
 import '../models/models.dart';
 import '../core/app_theme.dart';
+import '../services/update_service.dart';
 import '../state/app_provider.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -381,6 +382,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
           const SizedBox(height: 18),
 
+
+
+          _SectionTitle(title: s.checkUpdates),
+          Card(
+            child: ListTile(
+              leading: Icon(Icons.system_update_rounded, color: cs.primary),
+              title: Text(s.checkUpdates,
+                  style: const TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: Text(s.updateHint,
+                  style: const TextStyle(fontSize: 11.5)),
+              onTap: () =>
+                  UpdateService.checkAndPrompt(context, manual: true),
+            ),
+          ),
+
+          const SizedBox(height: 18),
 
           // User's own Muse email (register is sent to it from his mail app)
           _SectionTitle(title: s.museEmailTitle),

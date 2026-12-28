@@ -185,6 +185,19 @@ class AppStrings {
       ? 'كل يوم رصد محفوظ بتاريخه وفصله وحصته، ولا يُحذف تلقائياً. اضغط أي يوم لعرضه وتصديره أو إرساله من جديد'
       : 'Every recording day is kept with its date, class and lesson, never auto-deleted. Tap a day to view, export or send it again';
   String get archiveEmpty => isAr ? 'لا توجد أيام رصد محفوظة بعد' : 'No recorded days yet';
+  String get checkUpdates => isAr ? 'فحص التحديثات' : 'Check for Updates';
+  String get upToDate => isAr ? 'التطبيق محدّث لآخر نسخة' : 'The app is up to date';
+  String updateAvailable(int build) => isAr
+      ? 'تتوفر نسخة أحدث من التطبيق (build $build)'
+      : 'A newer app version is available (build $build)';
+  String get updateHint => isAr
+      ? 'سيتم تنزيل النسخة الجديدة وتثبيتها فوق الحالية دون حذف بياناتك. ملحوظة: التثبيت فوق الحالي يعمل فقط إن تطابق توقيع النسختين؛ إن رفض الهاتف فاحذف القديمة وثبّت الجديدة'
+      : 'The new version will download and install over the current one without deleting your data. Note: in-place install only works if both versions share the same signature; if the phone refuses, uninstall the old one and install the new';
+  String get downloadAndInstall => isAr ? 'تنزيل وتثبيت' : 'Download & Install';
+  String get downloadingUpdate => isAr ? 'جارٍ تنزيل التحديث…' : 'Downloading update…';
+  String get updateInstallFailed => isAr
+      ? 'تعذر تنزيل التحديث أو بدء التثبيت، حاول مرة أخرى'
+      : 'Could not download the update or start installation, try again';
   String get museEmailTitle => isAr ? 'بريد Muse الخاص بك' : 'Your Muse Email';
   String get museEmailHint => isAr
       ? 'أدخل بريد Muse الخاص بك مرة واحدة، مثل muse-yourname@muse.ai، وسيُحفظ في التطبيق ويمكنك تغييره من الإعدادات'
