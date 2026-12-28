@@ -21,6 +21,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late TextEditingController _teacherCtrl;
   late TextEditingController _classCtrl;
   late TextEditingController _subjectCtrl;
+  late TextEditingController _museEmailCtrl;
   String _profession = 'teacher';
 
   @override
@@ -31,6 +32,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _teacherCtrl = TextEditingController(text: p.teacherName);
     _classCtrl = TextEditingController(text: p.className);
     _subjectCtrl = TextEditingController(text: p.subject);
+    _museEmailCtrl = TextEditingController(text: p.museEmail);
     _profession = p.profession;
   }
 
@@ -40,6 +42,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _teacherCtrl.dispose();
     _classCtrl.dispose();
     _subjectCtrl.dispose();
+    _museEmailCtrl.dispose();
     super.dispose();
   }
 
@@ -57,6 +60,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
         SnackBar(content: Text(s.savedSuccess), backgroundColor: AppColors.present),
       );
     }
+  }
+
+
+  Future<void> _saveMuseEmail() async {
+    final s = AppStrings.of(context);
+    final ok =
+        await context.read<AppProvider>().setMuseEmail(_museEmailCtrl.text);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(ok ? s.savedSuccess : s.museEmailInvalid),
+        backgroundColor: ok ? AppColors.present : AppColors.absent,
+      ),
+    );
   }
 
   Future<void> _addLesson(AppProvider provider, [TimetableEntry? existing]) async {
@@ -354,6 +371,44 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   const SizedBox(height: 12),
                   ElevatedButton.icon(
                     onPressed: _saveProfile,
+                    icon: const Icon(Icons.save_rounded),
+                    label: Text(s.save),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 18),
+
+
+          // User's own Muse email (register is sent to it from his mail app)
+          _SectionTitle(title: s.museEmailTitle),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    s.museEmailHint,
+                    style: TextStyle(
+                        fontSize: 11.5, color: cs.onSurfaceVariant),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _museEmailCtrl,
+                    keyboardType: TextInputType.emailAddress,
+                    textDirection: TextDirection.ltr,
+                    decoration: InputDecoration(
+                      labelText: s.museEmailLabel,
+                      hintText: 'muse-yourname@muse.ai',
+                      prefixIcon: const Icon(Icons.alternate_email_rounded),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  ElevatedButton.icon(
+                    onPressed: _saveMuseEmail,
                     icon: const Icon(Icons.save_rounded),
                     label: Text(s.save),
                   ),

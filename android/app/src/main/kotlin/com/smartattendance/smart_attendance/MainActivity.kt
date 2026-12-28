@@ -1,6 +1,9 @@
 package com.smartattendance.smart_attendance
 
 import android.content.ContentValues
+import android.content.Intent
+import android.net.Uri
+import androidx.core.content.FileProvider
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
@@ -188,6 +191,40 @@ class MainActivity : FlutterActivity() {
                                 result.error("SAVE_ERROR", e.localizedMessage, null)
                             }
                         }
+                    }
+                }
+
+
+                "sendEmailWithAttachment" -> {
+                    // Opens the user's own mail app with a ready message and
+                    // the register attached. Sending stays his own tap;
+                    // nothing is sent silently in the background.
+                    val to = call.argument<String>("to")
+                    val subject = call.argument<String>("subject") ?: ""
+                    val body = call.argument<String>("body") ?: ""
+                    val filePath = call.argument<String>("filePath")
+                    val mimeType = call.argument<String>("mimeType") ?: "application/pdf"
+                    if (to == null || filePath == null) {
+                        result.error("INVALID_ARGS", "Missing to or filePath", null)
+                        return@setMethodCallHandler
+                    }
+                    try {
+                        val file = File(filePath)
+                        val uri: Uri = FileProvider.getUriForFile(
+                            this, "$packageName.fileprovider", file
+                        )
+                        val intent = Intent(Intent.ACTION_SEND).apply {
+                            type = mimeType
+                            putExtra(Intent.EXTRA_EMAIL, arrayOf(to))
+                            putExtra(Intent.EXTRA_SUBJECT, subject)
+                            putExtra(Intent.EXTRA_TEXT, body)
+                            putExtra(Intent.EXTRA_STREAM, uri)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        startActivity(Intent.createChooser(intent, subject))
+                        result.success(true)
+                    } catch (e: Exception) {
+                        result.error("EMAIL_ERROR", e.localizedMessage, null)
                     }
                 }
 

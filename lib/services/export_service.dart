@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:printing/printing.dart';
+import 'package:flutter/services.dart' show MethodChannel, MissingPluginException, PlatformException;
 import 'package:share_plus/share_plus.dart';
 
 import '../core/hijri.dart';
@@ -268,5 +269,78 @@ class ExportService {
     }
     if (files.isEmpty) return;
     await Share.shareXFiles(files, subject: 'attendance_$dateKey');
+  }
+
+  /// The register is sent from the user's own mail app by his own tap to
+  /// his own Muse email (entered by him, saved in Settings) — nothing is
+  /// sent silently in the background, and no address is hardcoded.
+  static const MethodChannel _mediaChannel =
+      MethodChannel('com.smartattendance/media');
+
+  /// Opens the user's mail app with a ready message to Muse, the PDF
+  /// register attached, and a blank line for his instruction.
+  /// Falls back to the share sheet if no mail app handles the intent.
+  static Future<void> sendPdfToMuse({
+    required String museEmail,
+    required Uint8List pdfBytes,
+    required String dateKey,
+    required bool isArabic,
+    required String classLabel,
+    String lessonLabel = '',
+    String teacherName = '',
+  }) async {
+    final date = DateTime.tryParse(dateKey) ?? DateTime.now();
+    final hijri = HijriDate.fromGregorian(date).format(isArabic);
+    final fileName = 'attendance_$dateKey.pdf';
+    final tempDir = await getTemporaryDirectory();
+    final file = File(p.join(tempDir.path, fileName));
+    await file.writeAsBytes(pdfBytes, flush: true);
+
+    final lessonPart = lessonLabel.trim().isEmpty ? '' : ' • ${lessonLabel.trim()}';
+    final subject = isArabic
+        ? 'سجل الحضور والغياب — $classLabel$lessonPart — $dateKey'
+        : 'Attendance register — $classLabel$lessonPart — $dateKey';
+    final body = isArabic
+        ? 'السلام عليكم Muse،\n\n'
+            'أرفق لك سجل الحضور والغياب:\n'
+            '• الفصل: $classLabel\n'
+            '${lessonLabel.trim().isEmpty ? '' : '• الحصة: ${lessonLabel.trim()}\n'}'
+            '• التاريخ الميلادي: $dateKey\n'
+            '• التاريخ الهجري: $hijri\n'
+            '${teacherName.trim().isEmpty ? '' : '• المعلم: ${teacherName.trim()}\n'}'
+            '\nأمري لك:\n'
+            '(اكتب هنا ما تريد أن يقوم به Muse بهذا السجل)\n'
+        : 'Hello Muse,\n\n'
+            'Attached is the attendance register:\n'
+            '• Class: $classLabel\n'
+            '${lessonLabel.trim().isEmpty ? '' : '• Lesson: ${lessonLabel.trim()}\n'}'
+            '• Gregorian date: $dateKey\n'
+            '• Hijri date: $hijri\n'
+            '${teacherName.trim().isEmpty ? '' : '• Teacher: ${teacherName.trim()}\n'}'
+            '\nMy instruction:\n'
+            '(Write here what you want Muse to do with this register)\n';
+
+    try {
+      final ok = await _mediaChannel.invokeMethod<bool>(
+        'sendEmailWithAttachment',
+        {
+          'to': museEmail,
+          'subject': subject,
+          'body': body,
+          'filePath': file.path,
+          'mimeType': 'application/pdf',
+        },
+      );
+      if (ok == true) return;
+    } on PlatformException {
+      // No mail app handled it; fall through to the share sheet.
+    } on MissingPluginException {
+      // Non-Android platform; fall through to the share sheet.
+    }
+    await Share.shareXFiles(
+      [XFile(file.path, mimeType: 'application/pdf')],
+      subject: subject,
+      text: body,
+    );
   }
 }

@@ -28,6 +28,7 @@ class AppProvider extends ChangeNotifier {
   String _profession = 'teacher'; // teacher | manager | deputy
   String _subject = '';
   String? _schoolLogoPath; // custom school logo (PNG/JPG) chosen in Settings
+  String _museEmail = ''; // user's own Muse email, entered by him
   List<TimetableEntry> _timetable = [];
   Set<String> _selectedClasses = {}; // empty = all classes
   int _lateCutoffHour = 8;
@@ -51,6 +52,7 @@ class AppProvider extends ChangeNotifier {
   String get profession => _profession;
   String get subject => _subject;
   String? get schoolLogoPath => _schoolLogoPath;
+  String get museEmail => _museEmail;
   List<TimetableEntry> get timetable => List.unmodifiable(_timetable);
   Set<String> get selectedClasses => Set.unmodifiable(_selectedClasses);
 
@@ -157,6 +159,7 @@ class AppProvider extends ChangeNotifier {
     _className = prefs.getString('class_name') ?? '';
     _profession = prefs.getString('profession') ?? 'teacher';
     _subject = prefs.getString('subject') ?? '';
+    _museEmail = prefs.getString('muse_email') ?? '';
     final logoPath = prefs.getString('school_logo_path');
     _schoolLogoPath =
         (logoPath != null && File(logoPath).existsSync()) ? logoPath : null;
@@ -218,6 +221,29 @@ class AppProvider extends ChangeNotifier {
     await prefs.setString('profession', _profession);
     await prefs.setString('subject', _subject);
     notifyListeners();
+  }
+
+
+  static bool isValidEmail(String value) {
+    final v = value.trim();
+    return RegExp(r'^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$')
+        .hasMatch(v);
+  }
+
+  /// Saves the user's own Muse email. Returns false if the format is
+  /// invalid (nothing is saved then). Empty clears it.
+  Future<bool> setMuseEmail(String value) async {
+    final v = value.trim();
+    if (v.isNotEmpty && !isValidEmail(v)) return false;
+    _museEmail = v;
+    final prefs = await SharedPreferences.getInstance();
+    if (v.isEmpty) {
+      await prefs.remove('muse_email');
+    } else {
+      await prefs.setString('muse_email', v);
+    }
+    notifyListeners();
+    return true;
   }
 
   Future<void> setSelectedClasses(Set<String> classes) async {

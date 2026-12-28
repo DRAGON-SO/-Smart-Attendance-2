@@ -12,6 +12,7 @@ import '../services/export_service.dart';
 import '../services/pdf_export_service.dart';
 import '../state/app_provider.dart';
 import '../widgets/class_selector.dart';
+import '../widgets/muse_email_dialog.dart';
 import '../widgets/status_badge.dart';
 import 'pdf_preview_screen.dart';
 
@@ -84,6 +85,44 @@ class _RecordsScreenState extends State<RecordsScreen> {
     );
   }
 
+
+  Future<void> _sendToMuse(AppProvider provider) async {
+    final museEmail = await ensureMuseEmail(context);
+    if (museEmail == null || !mounted) return;
+    final s = AppStrings.of(context);
+    final classLabel = provider.selectedClassesLabel.isNotEmpty
+        ? provider.selectedClassesLabel
+        : provider.className;
+    final bytes = await PdfExportService.generateAttendanceReport(
+      entries: provider.selectedEntries,
+      dateKey: provider.selectedDateKey,
+      isArabic: s.isAr,
+      institutionName: provider.institutionName,
+      teacherName: provider.teacherName,
+      className: classLabel,
+      professionLabel: s.professionName(provider.profession),
+      subject: provider.subject,
+      customLogoBytes: await provider.schoolLogoBytes(),
+    );
+    // Most common lesson stamp among today's entries, if any.
+    final labels = provider.selectedEntries
+        .map((e) => e.lessonLabel.trim())
+        .where((l) => l.isNotEmpty)
+        .toList();
+    final lessonLabel = labels.isEmpty
+        ? ''
+        : (labels..sort()).elementAt(labels.length ~/ 2);
+    await ExportService.sendPdfToMuse(
+      museEmail: museEmail,
+      pdfBytes: bytes,
+      dateKey: provider.selectedDateKey,
+      isArabic: s.isAr,
+      classLabel: classLabel,
+      lessonLabel: lessonLabel,
+      teacherName: provider.teacherName,
+    );
+  }
+
   Future<void> _openManualEdit(StudentAttendanceEntry entry, String dateKey) async {
     await showModalBottomSheet(
       context: context,
@@ -150,9 +189,21 @@ class _RecordsScreenState extends State<RecordsScreen> {
             _exportExcel(provider);
           } else if (value == 'image') {
             _exportImage(provider);
+          } else if (value == 'muse') {
+            _sendToMuse(provider);
           }
         },
         itemBuilder: (_) => [
+          PopupMenuItem(
+            value: 'muse',
+            child: ListTile(
+              leading: const Icon(Icons.mark_email_read_rounded),
+              title: Text(s.sendToMuse,
+                  style: const TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: Text(s.sendToMuseHint,
+                  style: const TextStyle(fontSize: 11.5)),
+            ),
+          ),
           PopupMenuItem(
             value: 'pdf',
             child: ListTile(

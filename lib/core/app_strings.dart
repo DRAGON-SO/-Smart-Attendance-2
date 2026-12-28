@@ -101,7 +101,6 @@ class AppStrings {
   String get studentId => isAr ? 'الرقم الأكاديمي / الهوية (اختياري)' : 'Student ID (optional)';
   String get studentGroup => isAr ? 'الصف / الشعبة (اختياري)' : 'Class / Section (optional)';
   String get save => isAr ? 'حفظ' : 'Save';
-  String get cancel => isAr ? 'إلغاء' : 'Cancel';
   String get delete => isAr ? 'حذف' : 'Delete';
   String get edit => isAr ? 'تعديل' : 'Edit';
   String get addMorePhoto => isAr ? 'إضافة صورة إضافية' : 'Add Photo';
@@ -165,6 +164,19 @@ class AppStrings {
   String get pdfSavedTo => isAr ? 'تم حفظ الملف في:' : 'Saved to:';
   String get pdfSaveFailed => isAr ? 'تعذر حفظ الملف' : 'Failed to save file';
   String get reportLang => isAr ? 'لغة التقرير' : 'Report Language';
+  String get sendToMuse => isAr ? 'إرسال السجل إلى Muse' : 'Send Register to Muse';
+  String get sendToMuseHint => isAr
+      ? 'يفتح بريدك برسالة جاهزة إلى بريد Muse الخاص بك مع إرفاق السجل، وتكتب أمرك ثم ترسل بنفسك'
+      : 'Opens your mail app with a ready message to your own Muse email and the register attached; write your instruction, then send it yourself';
+  String get museEmailTitle => isAr ? 'بريد Muse الخاص بك' : 'Your Muse Email';
+  String get museEmailHint => isAr
+      ? 'أدخل بريد Muse الخاص بك مرة واحدة، مثل muse-yourname@muse.ai، وسيُحفظ في التطبيق ويمكنك تغييره من الإعدادات'
+      : 'Enter your own Muse email once, e.g. muse-yourname@muse.ai; it is saved in the app and can be changed in Settings';
+  String get museEmailLabel => isAr ? 'بريد Muse' : 'Muse email';
+  String get museEmailInvalid => isAr
+      ? 'صيغة البريد غير صحيحة، تأكد منها وحاول مرة أخرى'
+      : 'Invalid email format, please check and try again';
+  String get cancel => isAr ? 'إلغاء' : 'Cancel';
 
   // Settings
   String get settingsTitle => isAr ? 'الإعدادات' : 'Settings';

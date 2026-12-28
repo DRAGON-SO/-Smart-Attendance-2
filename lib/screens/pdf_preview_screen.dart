@@ -11,9 +11,11 @@ import 'package:share_plus/share_plus.dart';
 
 import '../core/app_strings.dart';
 import '../core/app_theme.dart';
+import '../services/export_service.dart';
 import '../services/media_channel_service.dart';
 import '../services/pdf_export_service.dart';
 import '../state/app_provider.dart';
+import '../widgets/muse_email_dialog.dart';
 
 class PdfPreviewScreen extends StatefulWidget {
   final String dateKey;
@@ -74,6 +76,33 @@ class _PdfPreviewScreenState extends State<PdfPreviewScreen> {
     await Share.shareXFiles(
       [XFile(file.path, mimeType: 'application/pdf')],
       subject: _fileName,
+    );
+  }
+
+
+  Future<void> _sendToMuse() async {
+    final museEmail = await ensureMuseEmail(context);
+    if (museEmail == null || !mounted) return;
+    final provider = context.read<AppProvider>();
+    final bytes = _cachedBytes ?? await _buildPdf(PdfPageFormat.a4);
+    final entries = widget.dateKey == provider.todayKey
+        ? provider.todayEntries
+        : provider.selectedEntries;
+    final labels = entries
+        .map((e) => e.lessonLabel.trim())
+        .where((l) => l.isNotEmpty)
+        .toList();
+    await ExportService.sendPdfToMuse(
+      museEmail: museEmail,
+      pdfBytes: bytes,
+      dateKey: widget.dateKey,
+      isArabic: _reportArabic,
+      classLabel: provider.selectedClassesLabel.isNotEmpty
+          ? provider.selectedClassesLabel
+          : provider.className,
+      lessonLabel:
+          labels.isEmpty ? '' : (labels..sort()).elementAt(labels.length ~/ 2),
+      teacherName: provider.teacherName,
     );
   }
 
@@ -151,7 +180,29 @@ class _PdfPreviewScreenState extends State<PdfPreviewScreen> {
                   top: BorderSide(color: Theme.of(context).colorScheme.outline),
                 ),
               ),
-              child: Row(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      onPressed: _sendToMuse,
+                      icon: const Icon(Icons.mark_email_read_rounded, size: 19),
+                      label: Text(s.sendToMuse,
+                          style: const TextStyle(fontWeight: FontWeight.w700)),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4, bottom: 8),
+                    child: Text(s.sendToMuseHint,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                            fontSize: 11,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurfaceVariant)),
+                  ),
+                  Row(
                 children: [
                   Expanded(
                     child: OutlinedButton.icon(
@@ -181,6 +232,8 @@ class _PdfPreviewScreenState extends State<PdfPreviewScreen> {
                           : const Icon(Icons.download_rounded, size: 18),
                       label: Text(s.isAr ? 'تنزيل' : 'Save'),
                     ),
+                  ),
+                ],
                   ),
                 ],
               ),
