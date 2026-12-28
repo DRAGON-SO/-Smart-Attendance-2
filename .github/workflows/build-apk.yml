@@ -28,32 +28,31 @@ jobs:
           done
           ls -lh assets/models/mobilefacenet.tflite assets/logo.png
 
-      - name: Generate temporary release signing key
+      - name: Prepare fixed signing key
+        env:
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
         run: |
-          # Ephemeral key generated inside the runner only.
-          # The owner's private keystore is never stored in this public repo.
-          PASS=$(openssl rand -hex 16)
-          keytool -genkeypair -v \
-            -keystore android/release.keystore \
-            -alias upload -keyalg RSA -keysize 2048 -validity 10000 \
-            -storepass "$PASS" -keypass "$PASS" \
-            -dname "CN=Smart Attendance 2, O=Salman Saleem, C=SA"
-          cat > android/keystore.properties <<EOF
-          storeFile=release.keystore
-          storePassword=$PASS
-          keyAlias=upload
-          keyPassword=$PASS
-          EOF
+          if [ -z "$SIGNING_KEYSTORE_BASE64" ]; then
+            echo "SIGNING_KEYSTORE_BASE64 secret is missing" >&2
+            exit 1
+          fi
+          printf '%s' "$SIGNING_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.p12"
+          chmod 600 "$RUNNER_TEMP/release.p12"
+          echo "SIGNING_KEYSTORE_PATH=$RUNNER_TEMP/release.p12" >> "$GITHUB_ENV"
 
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
+      - name: Build APK (arm64)
+        env:
+          SIGNING_KEYSTORE_PASSWORD: ${{ secrets.SIGNING_KEYSTORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          flutter --version
+          flutter pub get
+          flutter build apk --release --target-platform android-arm64
 
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          cache: true
+      - name: Remove signing key from runner
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.p12"
 
       - name: Build APK (arm64)
         run: |
