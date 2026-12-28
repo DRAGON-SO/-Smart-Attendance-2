@@ -54,6 +54,20 @@ android {
         }
     }
 
+
+    // Binary assets are stored in the repo as .b64 text and decoded by CI
+    // before building; the leftover .b64 files must not be packaged.
+    sourceSets {
+        getByName("main") {
+            res {
+                exclude("**/*.b64")
+            }
+            assets {
+                exclude("**/*.b64", "**/*.b64.part-*")
+            }
+        }
+    }
+
     packaging {
         jniLibs {
             useLegacyPackaging = true
