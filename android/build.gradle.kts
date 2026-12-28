@@ -40,3 +40,18 @@ subprojects {
 tasks.register<Delete>("clean") {
     delete(rootProject.layout.buildDirectory)
 }
+
+// Surface the root build failure as a GitHub Actions annotation for diagnosis.
+gradle.buildFinished {
+    val failure = this.failure
+    if (failure != null) {
+        var cause: Throwable? = failure
+        var depth = 0
+        while (cause != null && depth < 6) {
+            val msg = (cause.message ?: cause.toString()).replace("\n", " | ").take(900)
+            println("::error::BUILD_FAILURE[$depth] ${cause.javaClass.simpleName}: $msg")
+            cause = cause.cause
+            depth++
+        }
+    }
+}
