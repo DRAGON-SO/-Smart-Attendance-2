@@ -180,6 +180,11 @@ class AppStrings {
   String get transferInvalid => isAr
       ? 'هذا الملف ليس ملف بيانات طلاب يتعرف عليه التطبيق'
       : 'This is not a student data file the app recognises';
+  String get archiveTitle => isAr ? 'أرشيف السجلات اليومية' : 'Daily Records Archive';
+  String get archiveHint => isAr
+      ? 'كل يوم رصد محفوظ بتاريخه وفصله وحصته، ولا يُحذف تلقائياً. اضغط أي يوم لعرضه وتصديره أو إرساله من جديد'
+      : 'Every recording day is kept with its date, class and lesson, never auto-deleted. Tap a day to view, export or send it again';
+  String get archiveEmpty => isAr ? 'لا توجد أيام رصد محفوظة بعد' : 'No recorded days yet';
   String get museEmailTitle => isAr ? 'بريد Muse الخاص بك' : 'Your Muse Email';
   String get museEmailHint => isAr
       ? 'أدخل بريد Muse الخاص بك مرة واحدة، مثل muse-yourname@muse.ai، وسيُحفظ في التطبيق ويمكنك تغييره من الإعدادات'

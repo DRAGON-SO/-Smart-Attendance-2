@@ -334,3 +334,26 @@ class TimetableEntry {
         period: (map['period'] as num?)?.toInt() ?? 0,
       );
 }
+
+/// One archived recording day (per class/lesson), kept indefinitely —
+/// records are never auto-deleted, so any past day can be reopened,
+/// exported or sent again.
+class ArchiveDay {
+  final String dateKey;
+  final String groupName;
+  final String lessonLabel;
+  final int total;
+  final int present;
+  final int late;
+  final int absent;
+
+  const ArchiveDay({
+    required this.dateKey,
+    required this.groupName,
+    required this.lessonLabel,
+    required this.total,
+    required this.present,
+    required this.late,
+    required this.absent,
+  });
+}

@@ -223,6 +223,28 @@ class DatabaseService {
     }
   }
 
+
+  /// Daily archive: every recorded day grouped by date, class and
+  /// lesson, newest first. Nothing is ever auto-deleted.
+  Future<List<ArchiveDay>> getArchiveDays() async {
+    final database = await db;
+    final rows = await database.rawQuery(
+      "SELECT r.date_key AS date_key, COALESCE(s.group_name, '') AS group_name, COALESCE(r.lesson_label, '') AS lesson_label, COUNT(*) AS total, SUM(CASE WHEN r.status = 'present' THEN 1 ELSE 0 END) AS present_count, SUM(CASE WHEN r.status = 'late' THEN 1 ELSE 0 END) AS late_count, SUM(CASE WHEN r.status = 'absent' THEN 1 ELSE 0 END) AS absent_count FROM attendance_records r LEFT JOIN students s ON s.id = r.student_id GROUP BY r.date_key, group_name, lesson_label ORDER BY r.date_key DESC, group_name ASC, lesson_label ASC",
+    );
+    int asInt(Object? v) => (v as num?)?.toInt() ?? 0;
+    return rows
+        .map((row) => ArchiveDay(
+              dateKey: row['date_key'] as String? ?? '',
+              groupName: row['group_name'] as String? ?? '',
+              lessonLabel: row['lesson_label'] as String? ?? '',
+              total: asInt(row['total']),
+              present: asInt(row['present_count']),
+              late: asInt(row['late_count']),
+              absent: asInt(row['absent_count']),
+            ))
+        .toList();
+  }
+
   Future<void> clearRecordsForDate(String dateKey) async {
     final database = await db;
     await database.delete(

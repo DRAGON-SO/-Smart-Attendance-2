@@ -14,6 +14,7 @@ import '../widgets/class_selector.dart';
 import '../widgets/manual_edit_sheet.dart';
 import '../widgets/muse_email_dialog.dart';
 import '../widgets/status_badge.dart';
+import 'archive_screen.dart';
 import 'pdf_preview_screen.dart';
 
 class RecordsScreen extends StatefulWidget {
@@ -159,6 +160,13 @@ class _RecordsScreenState extends State<RecordsScreen> {
       appBar: AppBar(
         title: Text(s.recordsTitle),
         actions: [
+          IconButton(
+            tooltip: s.archiveTitle,
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const ArchiveScreen()),
+            ),
+            icon: const Icon(Icons.folder_copy_rounded),
+          ),
           IconButton(
             tooltip: s.settings,
             onPressed: widget.onOpenSettings,

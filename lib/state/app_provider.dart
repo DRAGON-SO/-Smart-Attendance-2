@@ -394,6 +394,18 @@ class AppProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<List<ArchiveDay>> archiveDays() => _db.getArchiveDays();
+
+  /// Opens an archived day in the register (view / export / send again).
+  Future<void> openArchiveDay(ArchiveDay day) async {
+    if (day.groupName.trim().isNotEmpty) {
+      await setSelectedClasses({day.groupName.trim()});
+    } else {
+      await setSelectedClasses({});
+    }
+    await selectDate(day.dateKey);
+  }
+
   Future<void> selectDate(String dateKey) async {
     _selectedDateKey = dateKey;
     await _reloadSelectedDateRecords();
