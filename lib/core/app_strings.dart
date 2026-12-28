@@ -168,6 +168,18 @@ class AppStrings {
   String get sendToMuseHint => isAr
       ? 'يفتح بريدك برسالة جاهزة إلى بريد Muse الخاص بك مع إرفاق السجل، وتكتب أمرك ثم ترسل بنفسك'
       : 'Opens your mail app with a ready message to your own Muse email and the register attached; write your instruction, then send it yourself';
+  String get exportStudents => isAr ? 'تصدير بيانات الطلاب لمعلم آخر' : 'Export Students for Another Teacher';
+  String get importStudents => isAr ? 'استيراد بيانات طلاب من معلم' : 'Import Students from a Teacher';
+  String get transferWarning => isAr
+      ? 'تنبيه: هذا الملف يحوي صور الطلاب وبصمات وجوههم، فشاركه بحذر وفقط مع معلم يجب أن تكون عنده هذه البيانات'
+      : 'Warning: this file contains student photos and face embeddings; share it carefully, only with a teacher who should have this data';
+  String get transferExported => isAr ? 'تم تجهيز ملف بيانات الطلاب للمشاركة' : 'Student data file ready to share';
+  String transferImported(int added, int skipped) => isAr
+      ? 'تم استيراد $added طالباً${skipped > 0 ? ' وتخطي $skipped مكرراً' : ''}، وسيتعرف التطبيق عليهم مباشرة'
+      : 'Imported $added students${skipped > 0 ? ', skipped $skipped duplicates' : ''}; the app will recognise them immediately';
+  String get transferInvalid => isAr
+      ? 'هذا الملف ليس ملف بيانات طلاب يتعرف عليه التطبيق'
+      : 'This is not a student data file the app recognises';
   String get museEmailTitle => isAr ? 'بريد Muse الخاص بك' : 'Your Muse Email';
   String get museEmailHint => isAr
       ? 'أدخل بريد Muse الخاص بك مرة واحدة، مثل muse-yourname@muse.ai، وسيُحفظ في التطبيق ويمكنك تغييره من الإعدادات'

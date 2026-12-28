@@ -17,6 +17,7 @@ import '../services/face_recognition_service.dart';
 import '../services/media_channel_service.dart';
 import '../state/app_provider.dart';
 import '../widgets/face_overlay_painter.dart';
+import '../widgets/manual_edit_sheet.dart';
 
 class ScanScreen extends StatefulWidget {
   final int initialMode; // 0 = live camera, 1 = video scan
@@ -838,6 +839,15 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
                 final photoPath = m.student.primaryPhotoPath;
                 final offsetSec = (m.videoOffsetMs / 1000).toStringAsFixed(1);
                 return ListTile(
+                  onTap: () {
+                    final provider = context.read<AppProvider>();
+                    final entry = provider.todayEntries.firstWhere(
+                      (e) => e.student.id == m.student.id,
+                      orElse: () =>
+                          StudentAttendanceEntry(student: m.student),
+                    );
+                    showManualEditSheet(context, entry, provider.todayKey);
+                  },
                   leading: CircleAvatar(
                     backgroundColor: cs.primaryContainer,
                     backgroundImage: photoPath != null && File(photoPath).existsSync()

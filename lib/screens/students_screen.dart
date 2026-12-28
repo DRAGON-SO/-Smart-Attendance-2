@@ -3,6 +3,9 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:provider/provider.dart';
 
 import '../core/app_strings.dart';
@@ -95,6 +98,77 @@ class _StudentsScreenState extends State<StudentsScreen> {
     );
   }
 
+
+  Future<bool> _confirmTransferWarning() async {
+    final s = AppStrings.of(context);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        icon: const Icon(Icons.warning_amber_rounded),
+        content: Text(s.transferWarning),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(s.cancel),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(s.save),
+          ),
+        ],
+      ),
+    );
+    return ok == true;
+  }
+
+  Future<void> _exportStudents() async {
+    if (!await _confirmTransferWarning() || !mounted) return;
+    final s = AppStrings.of(context);
+    final provider = context.read<AppProvider>();
+    final bytes = await provider.exportStudentsPackage();
+    final tempDir = await getTemporaryDirectory();
+    final stamp = DateTime.now().toIso8601String().substring(0, 10);
+    final fileName = 'students_$stamp.sastudents';
+    final file = File(p.join(tempDir.path, fileName));
+    await file.writeAsBytes(bytes, flush: true);
+    await Share.shareXFiles(
+      [XFile(file.path, mimeType: 'application/octet-stream')],
+      subject: fileName,
+      text: s.transferWarning,
+    );
+  }
+
+  Future<void> _importStudents() async {
+    final s = AppStrings.of(context);
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['sastudents', 'zip'],
+      withData: true,
+    );
+    final bytes = result?.files.single.bytes;
+    if (bytes == null || !mounted) return;
+    if (!await _confirmTransferWarning() || !mounted) return;
+    try {
+      final outcome =
+          await context.read<AppProvider>().importStudentsPackage(bytes);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(s.transferImported(outcome.added, outcome.skipped)),
+          backgroundColor: AppColors.present,
+        ),
+      );
+    } on FormatException {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(s.transferInvalid),
+          backgroundColor: AppColors.absent,
+        ),
+      );
+    }
+  }
+
   Future<void> _pickPdfAndImport() async {
     final result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
@@ -184,6 +258,31 @@ class _StudentsScreenState extends State<StudentsScreen> {
             tooltip: s.importFromPdf,
             onPressed: _pickPdfAndImport,
             icon: const Icon(Icons.upload_file_rounded),
+          ),
+          PopupMenuButton<String>(
+            tooltip: s.exportStudents,
+            onSelected: (value) {
+              if (value == 'export') _exportStudents();
+              if (value == 'import') _importStudents();
+            },
+            itemBuilder: (_) => [
+              PopupMenuItem(
+                value: 'export',
+                child: ListTile(
+                  leading: const Icon(Icons.ios_share_rounded),
+                  title: Text(s.exportStudents),
+                  subtitle: Text(s.transferWarning,
+                      style: const TextStyle(fontSize: 11)),
+                ),
+              ),
+              PopupMenuItem(
+                value: 'import',
+                child: ListTile(
+                  leading: const Icon(Icons.file_download_rounded),
+                  title: Text(s.importStudents),
+                ),
+              ),
+            ],
           ),
           IconButton(
             tooltip: s.settings,

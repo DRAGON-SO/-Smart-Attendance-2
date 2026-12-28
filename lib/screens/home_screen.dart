@@ -10,6 +10,7 @@ import '../core/app_theme.dart';
 import '../models/models.dart';
 import '../state/app_provider.dart';
 import '../widgets/class_selector.dart';
+import '../widgets/manual_edit_sheet.dart';
 import '../widgets/status_badge.dart';
 import 'pdf_preview_screen.dart';
 
@@ -423,6 +424,8 @@ class HomeScreen extends StatelessWidget {
                     final inStr = entry.checkInTime != null ? timeFmt.format(entry.checkInTime!) : '—';
                     final outStr = entry.checkOutTime != null ? timeFmt.format(entry.checkOutTime!) : null;
                     return ListTile(
+                      onTap: () =>
+                          showManualEditSheet(context, entry, provider.todayKey),
                       leading: CircleAvatar(
                         radius: 21,
                         backgroundColor: cs.primaryContainer,

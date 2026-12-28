@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/models.dart';
 import '../services/database_service.dart';
 import '../services/face_recognition_service.dart';
+import '../services/student_transfer_service.dart';
 
 class AppProvider extends ChangeNotifier {
   final DatabaseService _db = DatabaseService.instance;
@@ -462,6 +463,79 @@ class AppProvider extends ChangeNotifier {
     await _reloadStudents();
     notifyListeners();
     return _students.firstWhere((s) => s.id == studentId);
+  }
+
+
+  /// Exports the currently visible students (names, photos, face
+  /// embeddings, class) as a transfer package another teacher can import.
+  Future<Uint8List> exportStudentsPackage() =>
+      StudentTransferService.buildPackage(visibleStudents);
+
+  /// Imports a transfer package: loads names, photos and embeddings so
+  /// students are recognised immediately. Duplicates (same code, or same
+  /// name+class) are skipped. Returns (added, skipped).
+  Future<({int added, int skipped})> importStudentsPackage(
+      Uint8List bytes) async {
+    final incoming = StudentTransferService.parsePackage(bytes);
+    var added = 0;
+    var skipped = 0;
+    final existingCodes = _students
+        .map((s) => s.studentCode.trim())
+        .where((c) => c.isNotEmpty)
+        .toSet();
+    final existingKeys = _students
+        .map((s) => '${s.name.trim()}|${s.groupName.trim()}')
+        .toSet();
+
+    for (final student in incoming) {
+      final duplicate = (student.studentCode.isNotEmpty &&
+              existingCodes.contains(student.studentCode)) ||
+          existingKeys.contains('${student.name}|${student.groupName}');
+      if (duplicate) {
+        skipped++;
+        continue;
+      }
+      String? primaryPath;
+      final savedPhotos =
+          <({String path, List<double> embedding})>[];
+      for (final photo in student.photos) {
+        final appDir = await getApplicationDocumentsDirectory();
+        final photosDir = Directory(p.join(appDir.path, 'student_photos'));
+        if (!await photosDir.exists()) {
+          await photosDir.create(recursive: true);
+        }
+        final dest = p.join(
+          photosDir.path,
+          'stu_${DateTime.now().microsecondsSinceEpoch}_${savedPhotos.length}${photo.extension}',
+        );
+        await File(dest).writeAsBytes(photo.photoBytes, flush: true);
+        primaryPath ??= dest;
+        savedPhotos.add((path: dest, embedding: photo.embedding));
+      }
+      final studentId = await _db.insertStudent(Student(
+        name: student.name,
+        studentCode: student.studentCode,
+        groupName: student.groupName,
+        primaryPhotoPath: primaryPath,
+      ));
+      for (final photo in savedPhotos) {
+        if (photo.embedding.isEmpty) continue;
+        await _db.insertStudentPhoto(StudentPhoto(
+          studentId: studentId,
+          imagePath: photo.path,
+          embedding: photo.embedding,
+          createdAt: DateTime.now(),
+        ));
+      }
+      existingKeys.add('${student.name}|${student.groupName}');
+      if (student.studentCode.isNotEmpty) {
+        existingCodes.add(student.studentCode);
+      }
+      added++;
+    }
+    await _reloadStudents();
+    notifyListeners();
+    return (added: added, skipped: skipped);
   }
 
   Future<void> updateStudentInfo(Student student) async {
