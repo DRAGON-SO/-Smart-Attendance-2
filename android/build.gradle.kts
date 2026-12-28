@@ -55,3 +55,13 @@ gradle.buildFinished {
         }
     }
 }
+
+// Lint in this toolchain crashes on the CI JDK (NoSuchMethodError:
+// List.removeLast in CommentDetector). Skip vital lint for release builds.
+subprojects {
+    tasks.configureEach {
+        if (name.startsWith("lintVital")) {
+            enabled = false
+        }
+    }
+}
