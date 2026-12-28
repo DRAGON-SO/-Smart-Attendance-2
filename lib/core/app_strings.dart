@@ -267,6 +267,11 @@ class AppStrings {
   String get teacher => isAr ? 'معلم' : 'Teacher';
   String get manager => isAr ? 'مدير' : 'Manager';
   String get deputy => isAr ? 'وكيل' : 'Deputy';
+  String get customProfession =>
+      isAr ? 'أخرى (كتابة يدوية)' : 'Other (type manually)';
+  String get professionCustomHint => isAr
+      ? 'اكتب المهنة كما تريد ظهورها'
+      : 'Type the profession as it should appear';
   String get subject => isAr ? 'المادة التي تدرسها' : 'Subject taught';
   String get timetable => isAr ? 'جدول الحصص' : 'Timetable';
   String get addLesson => isAr ? 'إضافة حصة' : 'Add lesson';
@@ -321,9 +326,11 @@ class AppStrings {
     return isAr ? ar[idx] : en[idx];
   }
 
-  String professionName(String key) => switch (key) {
+  String professionName(String key) => switch (key.trim()) {
+        'teacher' => teacher,
         'manager' => manager,
         'deputy' => deputy,
-        _ => teacher,
+        '' => teacher,
+        final custom => custom, // free-typed profession, shown as written
       };
 }

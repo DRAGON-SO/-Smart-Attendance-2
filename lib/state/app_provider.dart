@@ -213,7 +213,7 @@ class AppProvider extends ChangeNotifier {
     _institutionName = institutionName.trim();
     _teacherName = teacherName.trim();
     _className = className.trim();
-    if (profession != null) _profession = profession;
+    if (profession != null) _profession = profession.trim();
     if (subject != null) _subject = subject.trim();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('institution_name', _institutionName);

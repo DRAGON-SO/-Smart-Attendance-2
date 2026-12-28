@@ -24,6 +24,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late TextEditingController _subjectCtrl;
   late TextEditingController _museEmailCtrl;
   String _profession = 'teacher';
+  late TextEditingController _professionCtrl;
 
   @override
   void initState() {
@@ -34,7 +35,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _classCtrl = TextEditingController(text: p.className);
     _subjectCtrl = TextEditingController(text: p.subject);
     _museEmailCtrl = TextEditingController(text: p.museEmail);
-    _profession = p.profession;
+    const presets = {'teacher', 'manager', 'deputy'};
+    _profession = presets.contains(p.profession) ? p.profession : 'custom';
+    _professionCtrl = TextEditingController(
+        text: _profession == 'custom' ? p.profession : '');
   }
 
   @override
@@ -44,6 +48,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _classCtrl.dispose();
     _subjectCtrl.dispose();
     _museEmailCtrl.dispose();
+    _professionCtrl.dispose();
     super.dispose();
   }
 
@@ -53,7 +58,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
           institutionName: _instCtrl.text,
           teacherName: _teacherCtrl.text,
           className: _classCtrl.text,
-          profession: _profession,
+          profession: _profession == 'custom'
+              ? (_professionCtrl.text.trim().isEmpty
+                  ? 'teacher'
+                  : _professionCtrl.text.trim())
+              : _profession,
           subject: _subjectCtrl.text,
         );
     if (mounted) {
@@ -349,10 +358,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       DropdownMenuItem(value: 'teacher', child: Text(s.teacher)),
                       DropdownMenuItem(value: 'manager', child: Text(s.manager)),
                       DropdownMenuItem(value: 'deputy', child: Text(s.deputy)),
+                      DropdownMenuItem(
+                          value: 'custom', child: Text(s.customProfession)),
                     ],
                     onChanged: (v) =>
                         setState(() => _profession = v ?? 'teacher'),
                   ),
+                  if (_profession == 'custom') ...[
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: _professionCtrl,
+                      textInputAction: TextInputAction.done,
+                      decoration: InputDecoration(
+                        labelText: s.profession,
+                        hintText: s.professionCustomHint,
+                        prefixIcon: const Icon(Icons.edit_outlined),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 10),
                   TextField(
                     controller: _subjectCtrl,
@@ -666,6 +689,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ],
             ),
           ),
+
+          const SizedBox(height: 26),
+          // Developer signature (shown in the app only, not in exports)
+          Center(
+            child: Text(
+              'مطور البرنامج Mr_Salman',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: cs.onSurfaceVariant,
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
         ],
       ),
     );

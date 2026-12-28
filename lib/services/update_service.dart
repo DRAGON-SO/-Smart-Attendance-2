@@ -22,7 +22,7 @@ class UpdateService {
   /// publishes a release, otherwise the installed app keeps offering
   /// its own release as an update (the build-23 loop: constant was
   /// 20 while the latest release was build-23).
-  static const int currentReleaseBuild = 24;
+  static const int currentReleaseBuild = 25;
 
   static const String _latestReleaseUrl =
       'https://api.github.com/repos/DRAGON-SO/-Smart-Attendance-2/releases/latest';

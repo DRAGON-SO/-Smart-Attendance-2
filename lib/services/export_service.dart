@@ -120,7 +120,7 @@ class ExportService {
     return _buildXlsx(
       sheetName: isArabic ? 'سجل الحضور' : 'Attendance',
       rows: rows,
-      columnWidths: const [6, 34, 15, 15, 13, 13, 13, 13, 22],
+      columnWidths: const [6, 40, 17, 19, 15, 16, 18, 16, 15, 40],
       rtl: isArabic,
     );
   }
@@ -162,7 +162,16 @@ class ExportService {
     }
     sheet.write('</cols><sheetData>');
     for (var r = 0; r < rows.length; r++) {
-      sheet.write('<row r="${r + 1}">');
+      // Row height grows with wrapped content so no letters are eaten.
+      var lines = 1;
+      for (var c = 0; c < rows[r].cells.length; c++) {
+        final w = c < columnWidths.length ? columnWidths[c] : 15.0;
+        final len = rows[r].cells[c].length;
+        final need = (len / (w * 0.92)).ceil();
+        if (need > lines) lines = need;
+      }
+      final ht = lines > 1 ? ' ht="${(lines * 15).clamp(15, 105)}" customHeight="1"' : '';
+      sheet.write('<row r="${r + 1}"$ht>');
       final cells = rows[r].cells;
       for (var c = 0; c < cells.length; c++) {
         final style = rows[r].bold ? ' s="1"' : '';
@@ -203,8 +212,11 @@ class ExportService {
         '<fill><patternFill patternType="gray125"/></fill></fills>'
         '<borders count="1"><border/></borders>'
         '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
-        '<cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
-        '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs>'
+        '<cellXfs count="2">'
+        '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1">'
+        '<alignment wrapText="1" vertical="center"/></xf>'
+        '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1">'
+        '<alignment wrapText="1" vertical="center"/></xf></cellXfs>'
         '</styleSheet>';
 
     final archive = Archive()
