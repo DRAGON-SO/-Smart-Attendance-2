@@ -229,7 +229,7 @@ class DatabaseService {
   Future<List<ArchiveDay>> getArchiveDays() async {
     final database = await db;
     final rows = await database.rawQuery(
-      "SELECT r.date_key AS date_key, COALESCE(s.group_name, '') AS group_name, COALESCE(r.lesson_label, '') AS lesson_label, COUNT(*) AS total, SUM(CASE WHEN r.status = 'present' THEN 1 ELSE 0 END) AS present_count, SUM(CASE WHEN r.status = 'late' THEN 1 ELSE 0 END) AS late_count, SUM(CASE WHEN r.status = 'absent' THEN 1 ELSE 0 END) AS absent_count FROM attendance_records r LEFT JOIN students s ON s.id = r.student_id GROUP BY r.date_key, group_name, lesson_label ORDER BY r.date_key DESC, group_name ASC, lesson_label ASC",
+      "SELECT r.date_key AS date_key, COALESCE(s.group_name, '') AS group_name, MIN(COALESCE(r.lesson_label, '')) AS lesson_label, r.lesson_period AS lesson_period, COUNT(*) AS total, SUM(CASE WHEN r.status = 'present' THEN 1 ELSE 0 END) AS present_count, SUM(CASE WHEN r.status = 'late' THEN 1 ELSE 0 END) AS late_count, SUM(CASE WHEN r.status = 'absent' THEN 1 ELSE 0 END) AS absent_count FROM attendance_records r LEFT JOIN students s ON s.id = r.student_id GROUP BY r.date_key, group_name, r.lesson_period ORDER BY r.date_key DESC, group_name ASC, r.lesson_period ASC",
     );
     int asInt(Object? v) => (v as num?)?.toInt() ?? 0;
     return rows
@@ -237,6 +237,7 @@ class DatabaseService {
               dateKey: row['date_key'] as String? ?? '',
               groupName: row['group_name'] as String? ?? '',
               lessonLabel: row['lesson_label'] as String? ?? '',
+              lessonPeriod: (row['lesson_period'] as num?)?.toInt(),
               total: asInt(row['total']),
               present: asInt(row['present_count']),
               late: asInt(row['late_count']),

@@ -12,6 +12,7 @@ import '../core/app_strings.dart';
 import '../core/app_theme.dart';
 import '../models/models.dart';
 import '../services/face_recognition_service.dart';
+import '../services/student_transfer_service.dart';
 import '../state/app_provider.dart';
 import 'pdf_import_screen.dart';
 
@@ -147,6 +148,15 @@ class _StudentsScreenState extends State<StudentsScreen> {
     );
     final bytes = result?.files.single.bytes;
     if (bytes == null || !mounted) return;
+    if (bytes.length > StudentTransferService.maxPackageBytes) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(s.transferInvalid),
+          backgroundColor: AppColors.absent,
+        ),
+      );
+      return;
+    }
     if (!await _confirmTransferWarning() || !mounted) return;
     try {
       final outcome =

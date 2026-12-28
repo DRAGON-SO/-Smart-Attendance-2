@@ -488,7 +488,9 @@ class AppProvider extends ChangeNotifier {
   /// name+class) are skipped. Returns (added, skipped).
   Future<({int added, int skipped})> importStudentsPackage(
       Uint8List bytes) async {
-    final incoming = StudentTransferService.parsePackage(bytes);
+    final package = StudentTransferService.parsePackage(bytes);
+    final incoming = package.students;
+    final compatible = package.embeddingsCompatible;
     var added = 0;
     var skipped = 0;
     final existingCodes = _students
@@ -522,7 +524,17 @@ class AppProvider extends ChangeNotifier {
         );
         await File(dest).writeAsBytes(photo.photoBytes, flush: true);
         primaryPath ??= dest;
-        savedPhotos.add((path: dest, embedding: photo.embedding));
+        var embedding = photo.embedding;
+        if (!compatible && embedding.isNotEmpty) {
+          // Foreign/old embedding: re-extract from the photo with this
+          // app's model+alignment instead of trusting it blindly.
+          final faces = await faceService.extractFacesFromFile(
+            dest,
+            largestOnly: true,
+          );
+          embedding = faces.isNotEmpty ? faces.first.embedding : const [];
+        }
+        savedPhotos.add((path: dest, embedding: embedding));
       }
       final studentId = await _db.insertStudent(Student(
         name: student.name,

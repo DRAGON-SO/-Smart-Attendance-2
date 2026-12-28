@@ -342,6 +342,7 @@ class ArchiveDay {
   final String dateKey;
   final String groupName;
   final String lessonLabel;
+  final int? lessonPeriod;
   final int total;
   final int present;
   final int late;
@@ -351,6 +352,7 @@ class ArchiveDay {
     required this.dateKey,
     required this.groupName,
     required this.lessonLabel,
+    this.lessonPeriod,
     required this.total,
     required this.present,
     required this.late,

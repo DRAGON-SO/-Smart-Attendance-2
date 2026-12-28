@@ -53,8 +53,8 @@ class ArchiveScreen extends StatelessWidget {
                     final parts = <String>[
                       if (day.groupName.trim().isNotEmpty)
                         day.groupName.trim(),
-                      if (day.lessonLabel.trim().isNotEmpty)
-                        day.lessonLabel.trim(),
+                      if (day.lessonPeriod != null)
+                        s.periodLabel(day.lessonPeriod!),
                     ];
                     return Card(
                       child: ListTile(
