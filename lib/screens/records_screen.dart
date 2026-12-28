@@ -113,7 +113,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
     final lessonLabel = labels.isEmpty
         ? ''
         : (labels..sort()).elementAt(labels.length ~/ 2);
-    await ExportService.sendPdfToMuse(
+    final sent = await ExportService.sendPdfToMuse(
       museEmail: museEmail,
       pdfBytes: bytes,
       dateKey: provider.selectedDateKey,
@@ -122,6 +122,11 @@ class _RecordsScreenState extends State<RecordsScreen> {
       lessonLabel: lessonLabel,
       teacherName: provider.teacherName,
     );
+    if (!sent && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(s.sendToMuseFailed)),
+      );
+    }
   }
 
   Future<void> _openManualEdit(StudentAttendanceEntry entry, String dateKey) =>

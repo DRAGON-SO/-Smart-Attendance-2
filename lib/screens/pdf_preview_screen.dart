@@ -92,7 +92,7 @@ class _PdfPreviewScreenState extends State<PdfPreviewScreen> {
         .map((e) => e.lessonLabel.trim())
         .where((l) => l.isNotEmpty)
         .toList();
-    await ExportService.sendPdfToMuse(
+    final sent = await ExportService.sendPdfToMuse(
       museEmail: museEmail,
       pdfBytes: bytes,
       dateKey: widget.dateKey,
@@ -104,6 +104,11 @@ class _PdfPreviewScreenState extends State<PdfPreviewScreen> {
           labels.isEmpty ? '' : (labels..sort()).elementAt(labels.length ~/ 2),
       teacherName: provider.teacherName,
     );
+    if (!sent && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppStrings.of(context).sendToMuseFailed)),
+      );
+    }
   }
 
   Future<void> _downloadPdf() async {

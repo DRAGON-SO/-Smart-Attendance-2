@@ -277,10 +277,12 @@ class ExportService {
   static const MethodChannel _mediaChannel =
       MethodChannel('com.smartattendance/media');
 
-  /// Opens the user's mail app with a ready message to Muse, the PDF
-  /// register attached, and a blank line for his instruction.
-  /// Falls back to the share sheet if no mail app handles the intent.
-  static Future<void> sendPdfToMuse({
+  /// Opens the user's mail app DIRECTLY (no share sheet, no app
+  /// chooser) with a ready message to Muse, the PDF register attached,
+  /// and a blank line for his instruction. Returns false when no mail
+  /// app could be opened, so the caller can tell the user clearly
+  /// instead of showing a generic share list.
+  static Future<bool> sendPdfToMuse({
     required String museEmail,
     required Uint8List pdfBytes,
     required String dateKey,
@@ -331,16 +333,12 @@ class ExportService {
           'mimeType': 'application/pdf',
         },
       );
-      if (ok == true) return;
+      return ok == true;
     } on PlatformException {
-      // No mail app handled it; fall through to the share sheet.
+      // No mail app on the device, or it refused to open.
+      return false;
     } on MissingPluginException {
-      // Non-Android platform; fall through to the share sheet.
+      return false;
     }
-    await Share.shareXFiles(
-      [XFile(file.path, mimeType: 'application/pdf')],
-      subject: subject,
-      text: body,
-    );
   }
 }

@@ -196,14 +196,15 @@ class MainActivity : FlutterActivity() {
 
 
                 "sendEmailWithAttachment" -> {
-                    // Opens the user's own mail app with a ready message and
-                    // the register attached. Sending stays his own tap;
-                    // nothing is sent silently in the background.
+                    // Opens the user's mail app DIRECTLY (no share sheet,
+                    // no app chooser) with a ready message to his saved
+                    // Muse email and the register attached. Sending stays
+                    // his own tap in the mail app; nothing is sent
+                    // silently in the background.
                     val to = call.argument<String>("to")
                     val subject = call.argument<String>("subject") ?: ""
                     val body = call.argument<String>("body") ?: ""
                     val filePath = call.argument<String>("filePath")
-                    val mimeType = call.argument<String>("mimeType") ?: "application/pdf"
                     if (to == null || filePath == null) {
                         result.error("INVALID_ARGS", "Missing to or filePath", null)
                         return@setMethodCallHandler
@@ -213,15 +214,55 @@ class MainActivity : FlutterActivity() {
                         val uri: Uri = FileProvider.getUriForFile(
                             this, "$packageName.fileprovider", file
                         )
+                        // message/rfc822 restricts handlers to email apps.
                         val intent = Intent(Intent.ACTION_SEND).apply {
-                            type = mimeType
+                            type = "message/rfc822"
                             putExtra(Intent.EXTRA_EMAIL, arrayOf(to))
                             putExtra(Intent.EXTRA_SUBJECT, subject)
                             putExtra(Intent.EXTRA_TEXT, body)
                             putExtra(Intent.EXTRA_STREAM, uri)
                             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                         }
-                        startActivity(Intent.createChooser(intent, subject))
+                        // Pick one email app ourselves so Android never
+                        // shows a chooser: the user's default mail app if
+                        // set, else a well-known mail app, else the first
+                        // email handler found.
+                        val handlers = packageManager
+                            .queryIntentActivities(intent, 0)
+                            .map { it.activityInfo.packageName }
+                            .filter { it != "android" && it != packageName }
+                            .distinct()
+                        if (handlers.isEmpty()) {
+                            result.error(
+                                "NO_EMAIL_APP",
+                                "No email app found on this device",
+                                null
+                            )
+                            return@setMethodCallHandler
+                        }
+                        val defaultPkg = packageManager
+                            .resolveActivity(intent, 0)
+                            ?.activityInfo?.packageName
+                        val preferred = listOf(
+                            "com.google.android.gm",
+                            "com.microsoft.office.outlook",
+                            "com.samsung.android.email.provider",
+                            "com.yahoo.mobile.client.android.mail",
+                            "ru.yandex.mail",
+                            "com.fsck.k9"
+                        )
+                        val target = when {
+                            defaultPkg != null && defaultPkg in handlers ->
+                                defaultPkg
+                            else -> preferred.firstOrNull { it in handlers }
+                                ?: handlers.first()
+                        }
+                        grantUriPermission(
+                            target, uri,
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION
+                        )
+                        intent.setPackage(target)
+                        startActivity(intent)
                         result.success(true)
                     } catch (e: Exception) {
                         result.error("EMAIL_ERROR", e.localizedMessage, null)

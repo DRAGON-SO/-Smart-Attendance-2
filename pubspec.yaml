@@ -1,7 +1,7 @@
 name: smart_attendance
 description: Bilingual AI face-recognition student attendance app with live camera, video scanning, PDF import/export, and offline storage.
 publish_to: 'none'
-version: 2.2.0+4
+version: 2.2.1+5
 
 environment:
   sdk: ^3.10.0

@@ -168,6 +168,9 @@ class AppStrings {
   String get sendToMuseHint => isAr
       ? 'يفتح بريدك برسالة جاهزة إلى بريد Muse الخاص بك مع إرفاق السجل، وتكتب أمرك ثم ترسل بنفسك'
       : 'Opens your mail app with a ready message to your own Muse email and the register attached; write your instruction, then send it yourself';
+  String get sendToMuseFailed => isAr
+      ? 'تعذر فتح تطبيق البريد على هاتفك، تأكد من وجود تطبيق بريد مضبوط ثم حاول مرة أخرى'
+      : 'Could not open a mail app on your phone; make sure a mail app is set up, then try again';
   String get exportStudents => isAr ? 'تصدير بيانات الطلاب لمعلم آخر' : 'Export Students for Another Teacher';
   String get importStudents => isAr ? 'استيراد بيانات طلاب من معلم' : 'Import Students from a Teacher';
   String get transferWarning => isAr
