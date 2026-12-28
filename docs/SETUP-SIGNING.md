@@ -1,45 +1,70 @@
-# مفتاح التوقيع الثابت — خطوات سلمان مرة واحدة
+# مفتاح التوقيع الثابت — خطوة سلمان الواحدة
 
 المفتاح الثابت محفوظ خارج هذا المستودع العام تماماً، ولا يُرفع إليه أبداً
-(لا المفتاح ولا كلماته). الكود يقرأ التوقيع من أسرار GitHub Actions إن
-وُجدت، ويرجع للمفتاح المؤقت إن لم توجد.
+(لا المفتاح ولا كلماته). الكود (`android/app/build.gradle.kts`) يقرأ
+التوقيع من متغيرات البيئة إن وُجدت، ويرجع للمفتاح المؤقت إن لم توجد.
 
-## الخيار الآمن: أسرار GitHub Actions (يضيفها سلمان بنفسه)
+## خطوة سلمان: إضافة الأسرار الأربعة بنفسه مرة واحدة
 
-في المستودع: **Settings ← Secrets and variables ← Actions ← New repository secret**
-وأضف أربعة أسرار:
+في المستودع: **Settings ← Secrets and variables ← Actions ← تبويب
+Secrets ← New repository secret**، وأضف:
 
 | الاسم | القيمة |
 |---|---|
-| `SIGNING_KEYSTORE_BASE64` | محتوى ملف `keystore-base64.txt` الذي سلّمه لك Muse |
+| `SIGNING_KEYSTORE_BASE64` | محتوى ملف `keystore-base64.txt` الذي سلّمه لك Muse (سطر واحد) |
 | `SIGNING_KEYSTORE_PASSWORD` | كلمة المفتاح التي سلّمها لك Muse |
 | `SIGNING_KEY_ALIAS` | `smartattendance` |
 | `SIGNING_KEY_PASSWORD` | نفس كلمة المفتاح |
 
-ثم في ملف `.github/workflows/build-apk.yml` أضف قبل خطوة بناء Flutter:
+لا تلصق القيم في المحادثة أو البريد أو لقطات الشاشة؛ الإدخال مباشرة في
+صفحة GitHub. بعد الحفظ لا يمكن عرض قيمة السر مرة أخرى، فاحتفظ بنسخة
+احتياطية من المفتاح وكلمته في مكان آمن عندك: فقدانهما يعني استحالة
+تحديث التطبيق فوق نفسه مستقبلاً.
+
+## تعديل workflow (بيد سلمان، لعدم منح صلاحية workflows لـClaude)
+
+في `.github/workflows/build-apk.yml` استبدل خطوة توليد المفتاح المؤقت
+بهذه الخطوات، وأضف `env` لخطوة البناء:
 
 ```yaml
-      - name: Decode fixed signing key
-        if: ${{ secrets.SIGNING_KEYSTORE_BASE64 != '' }}
+      - name: Prepare fixed signing key
         env:
           SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
         run: |
-          echo "$SIGNING_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.p12"
+          if [ -z "$SIGNING_KEYSTORE_BASE64" ]; then
+            echo "SIGNING_KEYSTORE_BASE64 secret is missing" >&2
+            exit 1
+          fi
+          printf '%s' "$SIGNING_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.p12"
+          chmod 600 "$RUNNER_TEMP/release.p12"
           echo "SIGNING_KEYSTORE_PATH=$RUNNER_TEMP/release.p12" >> "$GITHUB_ENV"
-          echo "SIGNING_KEYSTORE_PASSWORD=${{ secrets.SIGNING_KEYSTORE_PASSWORD }}" >> "$GITHUB_ENV"
-          echo "SIGNING_KEY_ALIAS=${{ secrets.SIGNING_KEY_ALIAS }}" >> "$GITHUB_ENV"
-          echo "SIGNING_KEY_PASSWORD=${{ secrets.SIGNING_KEY_PASSWORD }}" >> "$GITHUB_ENV"
+
+      - name: Build APK (arm64)
+        env:
+          SIGNING_KEYSTORE_PASSWORD: ${{ secrets.SIGNING_KEYSTORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          flutter --version
+          flutter pub get
+          flutter build apk --release --target-platform android-arm64
+
+      - name: Remove signing key from runner
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.p12"
 ```
+
+الأسرار تمر عبر `env:` فقط، والمفتاح يُفك في `$RUNNER_TEMP` خارج مساحة
+العمل ويُحذف دائماً حتى عند فشل البناء. إفشال البناء عند غياب السر أفضل
+من الرجوع الصامت لمفتاح مؤقت يكسر سلسلة التحديث.
 
 ## الخيار الثاني: بناء محلي
 
-احتفظ بملف المفتاح وكلمته في مكان آمن عندك، وعند البناء محلياً عيّن
-متغيرات البيئة `SIGNING_KEYSTORE_PATH` و`SIGNING_KEYSTORE_PASSWORD`
-و`SIGNING_KEY_ALIAS` و`SIGNING_KEY_PASSWORD` قبل أمر البناء.
+عيّن متغيرات البيئة الأربعة نفسها قبل أمر البناء، والمفتاح يبقى عندك.
 
-## تنبيه مهم
+## تنبيه الانتقال
 
-أول نسخة موقعة بالمفتاح الثابت تحتاج حذف النسخة الحالية (الموقعة بمفتاح
-مؤقت) مرة أخيرة، وبعدها كل التحديثات تُثبَّت فوق الحالية دون حذف ودون
-فقدان البيانات. احتفظ بنسخة احتياطية من المفتاح وكلمته: فقدانهما يعني
-استحالة تحديث التطبيق فوق نفسه مستقبلاً.
+أول نسخة بالمفتاح الثابت تحتاج حذف النسخة الحالية (الموقعة بمفتاح مؤقت)
+مرة أخيرة، وبعدها كل التحديثات تُثبَّت فوق الحالية دون حذف ودون فقدان
+البيانات. تحقق من ثبات البصمة بين نسختين بـ
+`apksigner verify --print-certs SmartAttendance2.apk`.

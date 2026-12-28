@@ -21,7 +21,7 @@ import '../core/app_strings.dart';
 class UpdateService {
   /// GitHub Actions run number this build is expected to be released as.
   /// Releases are tagged build-N; a higher N means a newer version.
-  static const int currentReleaseBuild = 16;
+  static const int currentReleaseBuild = 17;
 
   static const String _latestReleaseUrl =
       'https://api.github.com/repos/DRAGON-SO/-Smart-Attendance-2/releases/latest';
