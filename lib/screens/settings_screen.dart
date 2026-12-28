@@ -392,6 +392,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   style: const TextStyle(fontWeight: FontWeight.w700)),
               subtitle: Text(s.updateHint,
                   style: const TextStyle(fontSize: 11.5)),
+              trailing: ElevatedButton.icon(
+                onPressed: () =>
+                    UpdateService.checkAndPrompt(context, manual: true),
+                icon: const Icon(Icons.system_update_rounded, size: 18),
+                label: Text(s.checkUpdates),
+              ),
               onTap: () =>
                   UpdateService.checkAndPrompt(context, manual: true),
             ),

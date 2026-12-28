@@ -21,15 +21,20 @@ import '../core/app_strings.dart';
 class UpdateService {
   /// GitHub Actions run number this build is expected to be released as.
   /// Releases are tagged build-N; a higher N means a newer version.
-  static const int currentReleaseBuild = 18;
+  static const int currentReleaseBuild = 20;
 
   static const String _latestReleaseUrl =
       'https://api.github.com/repos/DRAGON-SO/-Smart-Attendance-2/releases/latest';
   static const MethodChannel _mediaChannel =
       MethodChannel('com.smartattendance/media');
 
+  /// True when the last check could not reach GitHub at all, so the
+  /// UI can say "check failed" instead of wrongly claiming up-to-date.
+  static bool lastCheckFailed = false;
+
   static Future<({int build, String downloadUrl, String tag})?>
       checkForUpdate() async {
+    lastCheckFailed = false;
     final client = HttpClient()
       ..connectionTimeout = const Duration(seconds: 10);
     try {
@@ -38,7 +43,10 @@ class UpdateService {
           'application/vnd.github+json');
       request.headers.set(HttpHeaders.userAgentHeader, 'SmartAttendance2');
       final response = await request.close();
-      if (response.statusCode != 200) return null;
+      if (response.statusCode != 200) {
+        lastCheckFailed = true;
+        return null;
+      }
       final body = await response.transform(utf8.decoder).join();
       final json = jsonDecode(body) as Map<String, dynamic>;
       final tag = json['tag_name'] as String? ?? '';
@@ -57,6 +65,7 @@ class UpdateService {
       if (downloadUrl == null) return null;
       return (build: build, downloadUrl: downloadUrl, tag: tag);
     } catch (_) {
+      lastCheckFailed = true;
       return null;
     } finally {
       client.close(force: true);
@@ -121,7 +130,10 @@ class UpdateService {
     if (update == null) {
       if (manual) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(s.upToDate)),
+          SnackBar(
+            content: Text(
+                lastCheckFailed ? s.updateCheckFailed : s.upToDate),
+          ),
         );
       }
       return;

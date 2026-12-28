@@ -197,6 +197,9 @@ class AppStrings {
       ? 'سيتم تنزيل النسخة الجديدة وتثبيتها فوق الحالية دون حذف بياناتك. ملحوظة: التثبيت فوق الحالي يعمل فقط إن تطابق توقيع النسختين؛ إن رفض الهاتف فاحذف القديمة وثبّت الجديدة'
       : 'The new version will download and install over the current one without deleting your data. Note: in-place install only works if both versions share the same signature; if the phone refuses, uninstall the old one and install the new';
   String get downloadAndInstall => isAr ? 'تنزيل وتثبيت' : 'Download & Install';
+  String get updateCheckFailed => isAr
+      ? 'تعذر التحقق من التحديثات، تأكد من اتصال الإنترنت وحاول مرة أخرى'
+      : 'Could not check for updates; check your internet connection and try again';
   String get downloadingUpdate => isAr ? 'جارٍ تنزيل التحديث…' : 'Downloading update…';
   String get updateInstallFailed => isAr
       ? 'تعذر تنزيل التحديث أو بدء التثبيت، حاول مرة أخرى'
