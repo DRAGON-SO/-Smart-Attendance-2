@@ -10,6 +10,7 @@ plugins {
 android {
     namespace = "com.smartattendance.smart_attendance"
     compileSdk = 36
+    ndkVersion = flutter.ndkVersion
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
